@@ -23,7 +23,8 @@ import {
   Navigation,
   MessageSquare,
   Send,
-  CheckCircle2
+  CheckCircle2,
+  AlertOctagon
 } from 'lucide-react';
 
 interface DeviceAlertBannerProps {
@@ -46,7 +47,8 @@ export const DeviceAlertBanner: React.FC<DeviceAlertBannerProps> = ({ onNavigate
     toggleLiveTracking,
     liveTrackingStatus,
     proximityThresholdKm,
-    simulateUserLocation
+    simulateUserLocation,
+    simulateOutOfZoneLocation
   } = useApp();
 
   const [isMinimized, setIsMinimized] = useState(false);
@@ -438,6 +440,16 @@ export const DeviceAlertBanner: React.FC<DeviceAlertBannerProps> = ({ onNavigate
                   <span>📍 Check Live Location</span>
                 </>
               )}
+            </button>
+
+            {/* Out-of-Location Geofence Tester */}
+            <button
+              onClick={() => simulateOutOfZoneLocation()}
+              className="hidden lg:flex items-center gap-1.5 px-2.5 py-1.5 rounded-md text-xs font-bold bg-rose-500/30 hover:bg-rose-500/50 text-rose-200 border border-rose-400/40 transition-all cursor-pointer"
+              title="Test: Simulates live GPS outside operational zone (Delhi / 1,700 km out) to verify alert and automatic redirection to login"
+            >
+              <AlertOctagon className="w-3.5 h-3.5 text-rose-400" />
+              <span>Simulate Out-of-Location → Login</span>
             </button>
 
             <button

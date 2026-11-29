@@ -257,57 +257,147 @@ export const MOCK_RAINFALL: RainfallReading[] = [
 export function getMockResponse<T>(url: string, options?: RequestInit): T | null {
   const method = (options?.method || 'GET').toUpperCase();
 
+  if (url.includes('/api/auth/lookup')) {
+    const parsed = new URL(url, 'http://localhost');
+    const identifier = parsed.searchParams.get('identifier') || parsed.searchParams.get('phone') || '';
+    let registry: Record<string, any> = {};
+    try {
+      const stored = localStorage.getItem('jaldrishti_users_registry');
+      if (stored) registry = JSON.parse(stored);
+    } catch {}
+
+    const clean = identifier.replace(/\D/g, '');
+    let matched = Object.values(registry).find((u: any) => {
+      const uPhone = (u.phone || '').replace(/\D/g, '');
+      return (clean && uPhone.endsWith(clean.slice(-10))) || (u.email && u.email.toLowerCase() === identifier.toLowerCase());
+    });
+
+    if (!matched && (identifier.includes('94480') || identifier.includes('Manjunath'))) {
+      matched = {
+        id: 1,
+        name: 'Manjunath Gowda',
+        phone: '+91 94480 55501',
+        email: 'manjunath.gowda@gmail.com',
+        role: 'citizen',
+        state: 'Karnataka',
+        district: 'Chikkaballapur',
+        city: 'Chikkaballapur',
+        ward_no: 'Ward 12',
+        ward_name: 'BB Road - Shidlaghatta Circle Underpass Sump',
+        house_no: '#14 Main Road',
+        pincode: '562101',
+        address: 'Near Shidlaghatta Circle Underpass Sump'
+      };
+    }
+
+    return {
+      found: Boolean(matched),
+      user: matched || undefined
+    } as unknown as T;
+  }
+
   if (url.includes('/api/auth/register') && method === 'POST') {
     const body = options?.body ? JSON.parse(options.body as string) : {};
+    let registry: Record<string, any> = {};
+    try {
+      const stored = localStorage.getItem('jaldrishti_users_registry');
+      if (stored) registry = JSON.parse(stored);
+    } catch {}
+
+    const cleanPhone = (body.phone || '').replace(/\D/g, '');
+    const isExisting = Boolean(registry[cleanPhone]);
+
     const mockUser = {
-      id: 101,
-      role: body.role || 'citizen',
-      name: body.name || 'Citizen User',
-      phone: body.phone || '+91 94480 55501',
-      email: body.email || 'citizen@jaldrishti.gov.in',
-      state: body.state || 'Karnataka',
-      district: body.district || 'Chikkaballapur',
-      city: body.city || 'Chikkaballapur',
-      ward: body.ward_no || 'Ward 12',
-      ward_no: body.ward_no || 'Ward 12',
-      ward_name: body.ward_name || 'BB Road - Shidlaghatta Circle Underpass Sump',
-      house_no: body.house_no || '#14 Main Road',
-      pincode: body.pincode || '562101',
-      address: body.address || 'Near Shidlaghatta Circle Underpass Sump',
-      nearest_spot: body.nearest_spot || 'BB Road - Shidlaghatta Circle Underpass Sump',
+      ...(registry[cleanPhone] || {}),
+      id: registry[cleanPhone]?.id || Math.floor(Math.random() * 900) + 100,
+      role: body.role || registry[cleanPhone]?.role || 'citizen',
+      name: body.name || registry[cleanPhone]?.name || 'Citizen User',
+      phone: body.phone || registry[cleanPhone]?.phone || '+91 94480 55501',
+      email: body.email || registry[cleanPhone]?.email || 'citizen@jaldrishti.gov.in',
+      state: body.state || registry[cleanPhone]?.state || 'Karnataka',
+      district: body.district || registry[cleanPhone]?.district || 'Chikkaballapur',
+      city: body.city || registry[cleanPhone]?.city || 'Chikkaballapur',
+      ward: body.ward_no || registry[cleanPhone]?.ward_no || 'Ward 12',
+      ward_no: body.ward_no || registry[cleanPhone]?.ward_no || 'Ward 12',
+      ward_name: body.ward_name || registry[cleanPhone]?.ward_name || 'BB Road - Shidlaghatta Circle Underpass Sump',
+      house_no: body.house_no || registry[cleanPhone]?.house_no || '#14 Main Road',
+      pincode: body.pincode || registry[cleanPhone]?.pincode || '562101',
+      address: body.address || registry[cleanPhone]?.address || 'Near Shidlaghatta Circle Underpass Sump',
+      nearest_spot: body.nearest_spot || registry[cleanPhone]?.nearest_spot || 'BB Road - Shidlaghatta Circle Underpass Sump',
       alerts_enabled: true,
       sound_alerts_enabled: true,
       sms_alerts_enabled: true,
       isLoggedIn: true
     };
+
     try {
+      registry[cleanPhone] = mockUser;
+      localStorage.setItem('jaldrishti_users_registry', JSON.stringify(registry));
       localStorage.setItem('jaldrishti_user', JSON.stringify(mockUser));
       sessionStorage.setItem('jaldrishti_auth_active', 'true');
     } catch {}
+
     return {
       status: 'success',
-      message: `Welcome, ${mockUser.name}! Residence registered for flood sirens.`,
+      is_existing_user: isExisting,
+      message: isExisting
+        ? `Existing registration found for ${mockUser.phone}! Loaded your profile for ${mockUser.name} in ${mockUser.city}.`
+        : `Welcome, ${mockUser.name}! Residence registered for flood sirens.`,
       user: mockUser
     } as unknown as T;
   }
 
   if (url.includes('/api/auth/login') && method === 'POST') {
     const body = options?.body ? JSON.parse(options.body as string) : {};
-    let savedUser = null;
+    const identifier = (body.identifier || body.phone || body.email || '').trim();
+    const clean = identifier.replace(/\D/g, '');
+
+    let registry: Record<string, any> = {};
     try {
-      const stored = localStorage.getItem('jaldrishti_user');
-      if (stored) savedUser = JSON.parse(stored);
+      const stored = localStorage.getItem('jaldrishti_users_registry');
+      if (stored) registry = JSON.parse(stored);
     } catch {}
 
+    let savedUser = Object.values(registry).find((u: any) => {
+      const uPhone = (u.phone || '').replace(/\D/g, '');
+      return (clean && uPhone.endsWith(clean.slice(-10))) || (u.email && u.email.toLowerCase() === identifier.toLowerCase());
+    });
+
+    if (!savedUser && (identifier.includes('94480') || identifier.includes('Manjunath') || !identifier)) {
+      savedUser = {
+        id: 1,
+        role: 'citizen',
+        name: 'Manjunath Gowda',
+        phone: '+91 94480 55501',
+        email: 'manjunath.gowda@gmail.com',
+        state: 'Karnataka',
+        district: 'Chikkaballapur',
+        city: 'Chikkaballapur',
+        ward: 'Ward 12',
+        ward_no: 'Ward 12',
+        ward_name: 'BB Road - Shidlaghatta Circle Underpass Sump',
+        house_no: '#14 Main Road',
+        pincode: '562101',
+        address: 'Near Shidlaghatta Circle Underpass Sump',
+        nearest_spot: 'BB Road - Shidlaghatta Circle Underpass Sump',
+        alerts_enabled: true,
+        sound_alerts_enabled: true,
+        sms_alerts_enabled: true,
+        isLoggedIn: true
+      };
+    }
+
+    const isExisting = Boolean(savedUser);
+
     const mockUser = savedUser || {
-      id: 1,
-      role: 'citizen',
-      name: body.name || 'Manjunath Gowda',
-      phone: body.phone || '+91 94480 55501',
-      email: body.email || 'manjunath.gowda@gmail.com',
-      state: 'Karnataka',
-      district: 'Chikkaballapur',
-      city: 'Chikkaballapur',
+      id: Math.floor(Math.random() * 900) + 100,
+      role: body.role || 'citizen',
+      name: body.name || `Resident (${identifier.slice(-4) || '5501'})`,
+      phone: body.phone || identifier || '+91 94480 55501',
+      email: body.email || `${identifier || 'user'}@jaldrishti.gov.in`,
+      state: body.state || 'Karnataka',
+      district: body.district || 'Chikkaballapur',
+      city: body.city || 'Chikkaballapur',
       ward: 'Ward 12',
       ward_no: 'Ward 12',
       ward_name: 'BB Road - Shidlaghatta Circle Underpass Sump',
@@ -320,13 +410,20 @@ export function getMockResponse<T>(url: string, options?: RequestInit): T | null
       sms_alerts_enabled: true,
       isLoggedIn: true
     };
+
     try {
+      if (clean) registry[clean] = mockUser;
+      localStorage.setItem('jaldrishti_users_registry', JSON.stringify(registry));
       localStorage.setItem('jaldrishti_user', JSON.stringify(mockUser));
       sessionStorage.setItem('jaldrishti_auth_active', 'true');
     } catch {}
+
     return {
       status: 'success',
-      message: `Signed in successfully as ${mockUser.name}`,
+      is_existing_user: isExisting,
+      message: isExisting
+        ? `Welcome back, ${mockUser.name}! Existing details retrieved for ${mockUser.phone}. Loaded saved location: ${mockUser.house_no} ${mockUser.ward_name}, ${mockUser.city}.`
+        : `Signed in successfully as ${mockUser.name}`,
       user: mockUser
     } as unknown as T;
   }

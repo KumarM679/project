@@ -803,11 +803,48 @@ def register_user():
         f"Resident registered with location: {house_no}, {ward_no} ({ward_name}), {city}, {district}, {state} - PIN: {pincode} (Phone: {phone})"
     )
 
+    msg = (
+        f"Existing registration found for {phone}! Loaded your profile for {user['name']} in {user.get('city')}."
+        if existing
+        else f"Welcome, {name}! Your residence at {house_no or ward_name}, {city} is registered for flood sirens."
+    )
+
     return jsonify({
         'status': 'success',
-        'message': f"Welcome, {name}! Your residence at {house_no or ward_name}, {city} is registered for flood sirens.",
+        'is_existing_user': bool(existing),
+        'message': msg,
         'user': user
     }), 201
+
+@app.route('/api/auth/lookup', methods=['GET'])
+def lookup_user():
+    identifier = (request.args.get('identifier') or request.args.get('phone') or request.args.get('email') or '').strip()
+    if not identifier:
+        return jsonify({'found': False, 'message': 'Identifier required'}), 400
+
+    clean = re.sub(r'\D', '', identifier)
+    conn = get_db_connection()
+    cursor = conn.cursor()
+    if clean and len(clean) >= 7:
+        cursor.execute("""
+            SELECT id, name, phone, email, role, state, district, city, ward_no, ward_name, house_no, pincode, address, nearest_spot 
+            FROM users 
+            WHERE phone = ? OR email = ? OR name = ? 
+            OR REPLACE(REPLACE(REPLACE(phone, ' ', ''), '+', ''), '-', '') = ?
+            OR REPLACE(REPLACE(REPLACE(phone, ' ', ''), '+', ''), '-', '') LIKE ?
+            LIMIT 1
+        """, (identifier, identifier, identifier, clean, f"%{clean[-10:]}%"))
+    else:
+        cursor.execute("""
+            SELECT id, name, phone, email, role, state, district, city, ward_no, ward_name, house_no, pincode, address, nearest_spot 
+            FROM users WHERE phone = ? OR email = ? OR name = ? LIMIT 1
+        """, (identifier, identifier, identifier))
+
+    found = cursor.fetchone()
+    conn.close()
+    if found:
+        return jsonify({'found': True, 'user': dict(found)})
+    return jsonify({'found': False})
 
 @app.route('/api/auth/login', methods=['POST'])
 def login_user():
@@ -843,7 +880,8 @@ def login_user():
         else:
             cursor.execute("SELECT * FROM users WHERE phone = ? OR email = ? OR name = ?", (target, target, target))
         user = cursor.fetchone()
-        
+        was_existing_user = bool(user)
+
         # If user not found and it looks like a phone number, quick-provision standard resident record
         if not user and phone:
             name = data.get('name') or f"Resident ({phone[-4:]})"
@@ -888,9 +926,13 @@ def login_user():
         f"Resident logged in: {user_dict.get('name')} ({user_dict.get('phone', 'N/A')}) - {user_dict.get('city')}"
     )
 
+    is_exist = was_existing_user if 'was_existing_user' in locals() else True
+    loc_summary = f"{user_dict.get('house_no', '')} {user_dict.get('ward_name', '')}, {user_dict.get('city')}".strip()
+
     return jsonify({
         'status': 'success',
-        'message': f"Signed in successfully as {user_dict['name']}",
+        'is_existing_user': is_exist,
+        'message': f"Welcome back, {user_dict['name']}! Existing details retrieved for {user_dict.get('phone', '')}. Loaded saved location: {loc_summary}." if is_exist else f"Signed in successfully as {user_dict['name']}",
         'user': user_dict
     })
 

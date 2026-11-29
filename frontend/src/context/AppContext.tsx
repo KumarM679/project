@@ -1,7 +1,13 @@
 import React, { createContext, useContext, useState, useEffect, useRef } from 'react';
 import { UserRole, UserSession } from '../types';
-import { findNearestMonitoredPlace, getPlacesForZone, MonitoredPlace } from '../utils/operationalZones';
-import { playDeviceAlertTone, triggerDeviceNotification } from '../utils/soundAlert';
+import {
+  findNearestMonitoredPlace,
+  getPlacesForZone,
+  MonitoredPlace,
+  evaluateLocationGeofence,
+  MAX_OPERATIONAL_RADIUS_KM
+} from '../utils/operationalZones';
+import { playDeviceAlertTone, stopDeviceAlertTone, triggerDeviceNotification } from '../utils/soundAlert';
 
 export interface ToastMessage {
   id: string;
@@ -68,6 +74,10 @@ interface AppContextType {
   proximityThresholdKm: number;
   setProximityThresholdKm: (km: number) => void;
   simulateUserLocation: (placeName: string) => void;
+  isOutOfOperationalZone: boolean;
+  outOfZoneNotice: string | null;
+  clearOutOfZoneNotice: () => void;
+  simulateOutOfZoneLocation: () => void;
 }
 
 const defaultUser: UserSession = {
@@ -168,6 +178,23 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     });
   };
 
+  const [isOutOfOperationalZone, setIsOutOfOperationalZone] = useState<boolean>(false);
+  const [outOfZoneNotice, setOutOfZoneNotice] = useState<string | null>(() => {
+    try {
+      return sessionStorage.getItem('jaldrishti_out_of_zone_notice');
+    } catch {
+      return null;
+    }
+  });
+
+  const clearOutOfZoneNotice = () => {
+    setOutOfZoneNotice(null);
+    setIsOutOfOperationalZone(false);
+    try {
+      sessionStorage.removeItem('jaldrishti_out_of_zone_notice');
+    } catch {}
+  };
+
   // Core real-time location evaluator and automatic hazard alert generator
   const processLocationUpdate = (
     lat: number,
@@ -177,8 +204,57 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     forceAlert: boolean = false,
     silent: boolean = false
   ): UserLiveLocation => {
-    const nearest = findNearestMonitoredPlace(lat, lng, activeCity);
+    const geofence = evaluateLocationGeofence(lat, lng);
     const nowTime = new Date().toLocaleTimeString();
+
+    // 🚨 GEOFENCE CHECK: If live location is OUT OF THE LOCATION IN THE PROJECT (> 50 km from monitored zones)
+    if (!geofence.isWithinOperationalZone) {
+      setIsOutOfOperationalZone(true);
+      const notice = `🚨 OUT OF OPERATIONAL LOCATION DETECTED: Your live GPS coordinates (${lat.toFixed(4)}, ${lng.toFixed(4)}) are ${geofence.distanceKm} km away from the nearest monitored zone (${geofence.operationalCity}). For safety and accurate nowcasting, you are redirected to the login screen to select an operational city.`;
+      setOutOfZoneNotice(notice);
+      try {
+        sessionStorage.setItem('jaldrishti_out_of_zone_notice', notice);
+      } catch {}
+
+      const outOfBoundsLoc: UserLiveLocation = {
+        latitude: lat,
+        longitude: lng,
+        accuracyMeters: accuracy ? Math.round(accuracy) : undefined,
+        nearestPlaceName: `Unmonitored Region (${geofence.distanceKm} km from ${geofence.nearestPlace.name})`,
+        nearestWard: `Out of Project Coverage (${geofence.operationalCity} Perimeter)`,
+        city: geofence.operationalCity,
+        distanceKm: geofence.distanceKm,
+        riskLevel: 'Low',
+        checkedAt: nowTime,
+        isGps,
+        advisory: 'Your location is outside the 7 monitored smart cities. Redirected to login.',
+        proximityAlertTriggered: false
+      };
+      setLiveLocation(outOfBoundsLoc);
+
+      if (user.isLoggedIn) {
+        stopDeviceAlertTone();
+        addToast(notice, 'error');
+        triggerDeviceNotification(
+          '🚨 Out of Monitored Flood Zone',
+          `Your live location is outside the monitored flood network (${geofence.distanceKm} km away). Redirecting to login to select an active city.`
+        );
+        // Automatically make them go to login
+        setTimeout(() => {
+          logoutUserSession();
+        }, 1200);
+      }
+      return outOfBoundsLoc;
+    }
+
+    // Inside operational zone
+    setIsOutOfOperationalZone(false);
+    setOutOfZoneNotice(null);
+    try {
+      sessionStorage.removeItem('jaldrishti_out_of_zone_notice');
+    } catch {}
+
+    const nearest = findNearestMonitoredPlace(lat, lng, activeCity);
     const isHazardous = nearest.place.default_risk === 'Critical' || nearest.place.default_risk === 'High';
     const isWithinDangerZone = nearest.distanceKm <= proximityThresholdKm;
     // Strictly prevent any sirens/audio alerts if silent is true, or if user is not logged in
@@ -303,6 +379,12 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     return loc;
   };
 
+  // Simulate user moving OUTSIDE all monitored operational zones (Delhi NCR - 1,740 km away)
+  const simulateOutOfZoneLocation = () => {
+    addToast('Simulating live GPS outside operational zone (Delhi NCR / 1,700 km out of bounds)...', 'warning');
+    return processLocationUpdate(28.6139, 77.2090, true, 20, false, false);
+  };
+
   const checkLiveLocation = async (
     manualPlaceName?: string,
     forceAlert: boolean = false,
@@ -372,6 +454,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   };
 
   const loginUserSession = (userData: UserSession) => {
+    clearOutOfZoneNotice();
     const updated: UserSession = {
       ...userData,
       isLoggedIn: true
@@ -492,6 +575,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         proximityThresholdKm,
         setProximityThresholdKm,
         simulateUserLocation,
+        isOutOfOperationalZone,
+        outOfZoneNotice,
+        clearOutOfZoneNotice,
+        simulateOutOfZoneLocation,
       }}
     >
       {children}

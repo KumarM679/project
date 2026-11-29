@@ -8,7 +8,9 @@ import {
   getPlacesForZone,
   findNearestMonitoredPlace,
   ZONE_LOCATION_METADATA,
-  INDIAN_STATES
+  INDIAN_STATES,
+  evaluateLocationGeofence,
+  MAX_OPERATIONAL_RADIUS_KM
 } from '../utils/operationalZones';
 import {
   User,
@@ -30,7 +32,11 @@ import {
   Home,
   KeyRound,
   ShieldCheck,
-  Server
+  Server,
+  AlertOctagon,
+  CheckCircle2,
+  Info,
+  Check
 } from 'lucide-react';
 
 interface LoginPageProps {
@@ -39,7 +45,7 @@ interface LoginPageProps {
 }
 
 export const LoginPage: React.FC<LoginPageProps> = ({ onSuccess, onBack }) => {
-  const { user, loginUserSession, addToast, checkLiveLocation } = useApp();
+  const { user, loginUserSession, addToast, checkLiveLocation, outOfZoneNotice, clearOutOfZoneNotice } = useApp();
 
   // Mode: 'signin' (Log In) vs 'signup' (Register with full location)
   const [authMode, setAuthMode] = useState<'signin' | 'signup'>('signin');
@@ -48,6 +54,41 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onSuccess, onBack }) => {
   const [loginIdentifier, setLoginIdentifier] = useState(user.phone || '');
   const [loginPassword, setLoginPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
+
+  // Existing user detected hint
+  const [existingUserHint, setExistingUserHint] = useState<any>(null);
+  const [isLookingUp, setIsLookingUp] = useState(false);
+
+  // Real-time lookup for existing user details by phone or identifier
+  const handleLookupIdentifier = async (ident: string) => {
+    const clean = ident.trim();
+    if (clean.length < 5) {
+      setExistingUserHint(null);
+      return;
+    }
+    setIsLookingUp(true);
+    try {
+      const res = await api.lookupUser(clean);
+      if (res.found && res.user) {
+        setExistingUserHint(res.user);
+        // If in signup mode and user found, auto-fill address details!
+        if (authMode === 'signup') {
+          if (res.user.name && (!name || name === 'Public Resident / Commuter')) setName(res.user.name);
+          if (res.user.city) setCity(res.user.city);
+          if (res.user.ward_name) setWardName(res.user.ward_name);
+          if (res.user.house_no && !houseNo) setHouseNo(res.user.house_no);
+          if (res.user.pincode && !pincode) setPincode(res.user.pincode);
+          if (res.user.address && !address) setAddress(res.user.address);
+        }
+      } else {
+        setExistingUserHint(null);
+      }
+    } catch {
+      setExistingUserHint(null);
+    } finally {
+      setIsLookingUp(false);
+    }
+  };
 
   // Sign Up / Registration State
   const [name, setName] = useState(
@@ -100,7 +141,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onSuccess, onBack }) => {
     }
   }, [city]);
 
-  // Real-time GPS location detector
+  // Real-time GPS location detector with geofencing validation
   const handleDetectLiveLocation = () => {
     if (!('geolocation' in navigator)) {
       addToast('Geolocation is not supported by your browser', 'warning');
@@ -110,6 +151,16 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onSuccess, onBack }) => {
     navigator.geolocation.getCurrentPosition(
       (pos) => {
         setIsLocating(false);
+        const geofence = evaluateLocationGeofence(pos.coords.latitude, pos.coords.longitude);
+
+        if (!geofence.isWithinOperationalZone) {
+          addToast(
+            `⚠️ Live GPS is outside monitored flood network (${geofence.distanceKm} km from nearest zone: ${geofence.operationalCity}). Please select a monitored city from the list below.`,
+            'warning'
+          );
+          return;
+        }
+
         const nearest = findNearestMonitoredPlace(pos.coords.latitude, pos.coords.longitude);
         setCity(nearest.place.city);
         setWardName(nearest.place.name);
@@ -121,7 +172,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onSuccess, onBack }) => {
           setWardNo(meta.defaultWardNo);
         }
         addToast(
-          `📍 Lively Location Detected: ${nearest.place.name} in ${nearest.place.city}, ${meta?.district || ''} (${nearest.distanceKm} km away)`,
+          `📍 In-Zone Location Verified: ${nearest.place.name} in ${nearest.place.city}, ${meta?.district || ''} (${nearest.distanceKm} km away)`,
           'success'
         );
       },
@@ -160,7 +211,15 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onSuccess, onBack }) => {
       await checkLiveLocation(targetSpot, false, true);
 
       setMuteAllAudio(false);
-      addToast(`Signed in successfully as ${res.user.name}!`, 'success');
+
+      if (res.is_existing_user) {
+        addToast(
+          `🔔 Existing Account Verified! Welcome back, ${res.user.name}. Loaded saved location: ${res.user.house_no ? res.user.house_no + ', ' : ''}${res.user.ward_name || res.user.ward}, ${res.user.city} (${res.user.pincode || ''}).`,
+          'info'
+        );
+      } else {
+        addToast(`Signed in successfully as ${res.user.name}!`, 'success');
+      }
       onSuccess();
     } catch (err: any) {
       addToast(err.message || 'Login failed. Please check your credentials or create an account.', 'error');
@@ -216,10 +275,17 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onSuccess, onBack }) => {
       await checkLiveLocation(matchedPlace.name, false, true);
 
       setMuteAllAudio(false);
-      addToast(
-        `Registered successfully! Alert telemetry active for ${houseNo ? houseNo + ', ' : ''}${city} (${pincode}).`,
-        'success'
-      );
+      if (res.is_existing_user) {
+        addToast(
+          `ℹ️ Existing Profile Found! Phone already registered to ${res.user.name}. Loaded your saved address in ${city} (${pincode}).`,
+          'info'
+        );
+      } else {
+        addToast(
+          `Registered successfully! Alert telemetry active for ${houseNo ? houseNo + ', ' : ''}${city} (${pincode}).`,
+          'success'
+        );
+      }
       onSuccess();
     } catch (err: any) {
       addToast(err.message || 'Registration failed', 'error');
@@ -298,6 +364,30 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onSuccess, onBack }) => {
           </div>
         </div>
 
+        {/* Out of Monitored Location Boundary Alert */}
+        {outOfZoneNotice && (
+          <div className="m-6 mb-0 p-4 rounded-2xl bg-rose-50 border-2 border-rose-300 text-rose-900 shadow-sm flex items-start gap-3 animate-in fade-in">
+            <AlertOctagon className="w-5 h-5 text-rose-600 flex-shrink-0 mt-0.5 animate-pulse" />
+            <div className="flex-1">
+              <div className="flex items-center justify-between">
+                <h4 className="font-extrabold text-xs uppercase tracking-wider text-rose-800">
+                  🚨 Out of Operational Location Detected
+                </h4>
+                <button
+                  type="button"
+                  onClick={clearOutOfZoneNotice}
+                  className="text-xs text-rose-500 hover:text-rose-800 font-bold"
+                >
+                  ✕ Dismiss
+                </button>
+              </div>
+              <p className="text-xs font-semibold text-rose-700 mt-1 leading-normal">
+                {outOfZoneNotice}
+              </p>
+            </div>
+          </div>
+        )}
+
         {/* ========================================================================= */}
         {/* VIEW 1: SIGN IN (LOG IN) PAGE                                             */}
         {/* ========================================================================= */}
@@ -312,20 +402,49 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onSuccess, onBack }) => {
 
             <div className="space-y-3.5">
               <div>
-                <label className="block text-xs font-bold text-slate-700 mb-1 flex items-center gap-1.5">
-                  <Phone className="w-3.5 h-3.5 text-blue-600" />
-                  Mobile Phone Number or Registered Email <span className="text-rose-500">*</span>
+                <label className="block text-xs font-bold text-slate-700 mb-1 flex items-center justify-between">
+                  <span className="flex items-center gap-1.5">
+                    <Phone className="w-3.5 h-3.5 text-blue-600" />
+                    Mobile Phone Number or Registered Email <span className="text-rose-500">*</span>
+                  </span>
+                  {isLookingUp && <span className="text-[10px] text-blue-600 font-medium">Checking profile...</span>}
                 </label>
                 <div className="relative">
                   <input
                     type="text"
                     required
                     value={loginIdentifier}
-                    onChange={(e) => setLoginIdentifier(e.target.value)}
+                    onChange={(e) => {
+                      setLoginIdentifier(e.target.value);
+                      handleLookupIdentifier(e.target.value);
+                    }}
                     placeholder="e.g. +91 94480 55501 or citizen@example.com"
                     className="w-full text-xs px-3.5 py-2.5 rounded-xl border border-slate-300 focus:outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500 font-semibold text-slate-900 bg-white"
                   />
                 </div>
+
+                {/* Real-time Existing Account Alert Hint */}
+                {existingUserHint && (
+                  <div className="mt-2.5 p-3 rounded-xl bg-teal-50 border-2 border-teal-400 text-teal-950 text-xs shadow-xs animate-in fade-in duration-300">
+                    <div className="flex items-center justify-between mb-1">
+                      <span className="font-extrabold flex items-center gap-1.5 text-teal-900">
+                        <CheckCircle2 className="w-4 h-4 text-teal-600" />
+                        Existing Registration Verified!
+                      </span>
+                      <span className="text-[10px] uppercase font-bold bg-teal-200 text-teal-800 px-2 py-0.5 rounded-full">
+                        {existingUserHint.role === 'citizen' ? 'Verified Citizen' : 'Officer'}
+                      </span>
+                    </div>
+                    <p className="text-xs text-teal-800 leading-snug">
+                      Welcome back, <strong>{existingUserHint.name}</strong>! Loaded your saved location:{' '}
+                      <strong>
+                        {existingUserHint.house_no ? existingUserHint.house_no + ', ' : ''}
+                        {existingUserHint.ward_name || existingUserHint.ward}, {existingUserHint.city} ({existingUserHint.pincode || ''})
+                      </strong>.
+                    </p>
+                  </div>
+                )}
+
                 <p className="text-[11px] text-slate-500 mt-1">
                   Enter the phone number or email you used when creating your resident flood alert account.
                 </p>
@@ -417,18 +536,35 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onSuccess, onBack }) => {
                 </div>
 
                 <div>
-                  <label className="block text-xs font-bold text-slate-700 mb-1 flex items-center gap-1">
-                    <Phone className="w-3.5 h-3.5 text-blue-600" />
-                    Mobile Phone Number <span className="text-rose-500">*</span>
+                  <label className="block text-xs font-bold text-slate-700 mb-1 flex items-center justify-between">
+                    <span className="flex items-center gap-1">
+                      <Phone className="w-3.5 h-3.5 text-blue-600" />
+                      Mobile Phone Number <span className="text-rose-500">*</span>
+                    </span>
+                    {isLookingUp && <span className="text-[10px] text-blue-600 font-medium">Checking...</span>}
                   </label>
                   <input
                     type="tel"
                     required
                     value={phone}
-                    onChange={(e) => setPhone(e.target.value)}
+                    onChange={(e) => {
+                      setPhone(e.target.value);
+                      handleLookupIdentifier(e.target.value);
+                    }}
                     placeholder="+91 94480 55501"
                     className="w-full text-xs px-3 py-2 rounded-lg border border-slate-300 focus:outline-none focus:border-blue-500 font-semibold text-slate-900 bg-white"
                   />
+                  {existingUserHint && (
+                    <div className="mt-2 p-2.5 rounded-lg bg-teal-50 border border-teal-300 text-teal-900 text-xs">
+                      <span className="font-bold text-teal-800 flex items-center gap-1">
+                        <CheckCircle2 className="w-3.5 h-3.5 text-teal-600" />
+                        Existing resident account found for {existingUserHint.name}!
+                      </span>
+                      <p className="text-[11px] text-teal-700 mt-0.5">
+                        We prefilled your saved address in {existingUserHint.city}. Submitting will update/arm your alerts.
+                      </p>
+                    </div>
+                  )}
                 </div>
 
                 <div>

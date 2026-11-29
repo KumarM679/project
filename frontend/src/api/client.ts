@@ -281,7 +281,7 @@ export const api = {
 
   // User Authentication & Device Alert Subscription
   registerUser: (data: RegisterUserData) =>
-    fetchJson<{ status: string; message: string; user: UserSession }>(`${API_BASE}/auth/register`, {
+    fetchJson<{ status: string; message: string; user: UserSession; is_existing_user?: boolean }>(`${API_BASE}/auth/register`, {
       method: 'POST',
       body: JSON.stringify(data),
     }),
@@ -302,10 +302,15 @@ export const api = {
     house_no?: string;
     pincode?: string;
   }) =>
-    fetchJson<{ status: string; message: string; user: UserSession }>(`${API_BASE}/auth/login`, {
+    fetchJson<{ status: string; message: string; user: UserSession; is_existing_user?: boolean }>(`${API_BASE}/auth/login`, {
       method: 'POST',
       body: JSON.stringify(params),
     }),
+
+  lookupUser: (identifier: string) => {
+    const q = new URLSearchParams({ identifier });
+    return fetchJson<{ found: boolean; user?: UserSession; message?: string }>(`${API_BASE}/auth/lookup?${q.toString()}`);
+  },
 
   getCurrentUser: (phone?: string) =>
     fetchJson<{ status: string; user: UserSession }>(`${API_BASE}/auth/me${phone ? `?phone=${encodeURIComponent(phone)}` : ''}`),

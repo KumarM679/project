@@ -419,6 +419,34 @@ export function findNearestMonitoredPlace(
   return { place: closest, distanceKm: minDistance };
 }
 
+/**
+ * Maximum operational threshold (in km) to consider a live coordinate within a monitored project zone.
+ * If distance to all monitored cities exceeds this radius, the user is out-of-location.
+ */
+export const MAX_OPERATIONAL_RADIUS_KM = 50;
+
+export interface GeofenceResult {
+  isWithinOperationalZone: boolean;
+  nearestPlace: MonitoredPlace;
+  distanceKm: number;
+  operationalCity: string;
+  statusMessage: string;
+}
+
+export function evaluateLocationGeofence(lat: number, lng: number): GeofenceResult {
+  const nearest = findNearestMonitoredPlace(lat, lng);
+  const isWithin = nearest.distanceKm <= MAX_OPERATIONAL_RADIUS_KM;
+  return {
+    isWithinOperationalZone: isWithin,
+    nearestPlace: nearest.place,
+    distanceKm: nearest.distanceKm,
+    operationalCity: nearest.place.city,
+    statusMessage: isWithin
+      ? `Within ${nearest.place.city} Operational Zone (${nearest.distanceKm} km from ${nearest.place.name})`
+      : `Out of Operational Zone: ${nearest.distanceKm} km away from nearest monitored city (${nearest.place.city})`
+  };
+}
+
 export interface ZoneLocationMetadata {
   state: string;
   district: string;
