@@ -53,6 +53,7 @@ export const DeviceAlertBanner: React.FC<DeviceAlertBannerProps> = ({ onNavigate
     isDispatchingSms: isGlobalDispatchingSms
   } = useApp();
 
+  const [isAlertClosed, setIsAlertClosed] = useState(false);
   const [isMinimized, setIsMinimized] = useState(false);
   const [isSounding, setIsSounding] = useState(false);
   const [isDispatching, setIsDispatching] = useState(false);
@@ -255,6 +256,38 @@ export const DeviceAlertBanner: React.FC<DeviceAlertBannerProps> = ({ onNavigate
   };
 
   const isCritical = activeLoc.severity === 'red';
+
+  if (isAlertClosed) {
+    return (
+      <aside aria-label="Collapsed Emergency Alert" className="bg-slate-900 border-b-2 border-rose-600/80 text-white shadow-md">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 py-2 flex items-center justify-between gap-3 text-xs flex-wrap">
+          <div className="flex items-center gap-2.5 truncate">
+            <span className="p-1 rounded bg-rose-600/30 text-rose-400 flex-shrink-0 animate-pulse">
+              <Radio className="w-3.5 h-3.5" />
+            </span>
+            <span className="font-extrabold text-amber-300">Active Flood Alert Message:</span>
+            <span className="text-slate-200 font-semibold truncate max-w-sm sm:max-w-md">
+              {activeLoc.street_name} ({activeLoc.water_depth || 'Flood Warning'})
+            </span>
+            <span className="text-[10px] bg-rose-950 text-rose-300 px-1.5 py-0.5 rounded border border-rose-800 font-bold hidden sm:inline">
+              {activeLoc.severity === 'red' ? 'CRITICAL' : 'HIGH'}
+            </span>
+          </div>
+
+          <div className="flex items-center gap-2">
+            <button
+              onClick={() => setIsAlertClosed(false)}
+              className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold bg-rose-600 hover:bg-rose-500 text-white shadow-sm transition-all cursor-pointer hover:scale-105 active:scale-95"
+              title="Open full flood alert message"
+            >
+              <span>Open Alert Message</span>
+              <ChevronDown className="w-3.5 h-3.5" />
+            </button>
+          </div>
+        </div>
+      </aside>
+    );
+  }
 
   return (
     <aside aria-label="Emergency Flood Advisory" className="bg-gradient-to-r from-rose-950 via-rose-900 to-amber-950 text-white shadow-md border-b-2 border-rose-500 transition-all duration-300">
@@ -493,6 +526,15 @@ export const DeviceAlertBanner: React.FC<DeviceAlertBannerProps> = ({ onNavigate
             >
               <span className="hidden sm:inline">Details</span>
               <ArrowRight className="w-3.5 h-3.5" />
+            </button>
+
+            {/* Close Alert Message Button */}
+            <button
+              onClick={() => setIsAlertClosed(true)}
+              className="flex items-center gap-1 px-2.5 py-1.5 rounded-md text-xs font-bold bg-white/10 hover:bg-white/20 text-white border border-white/20 transition-colors cursor-pointer"
+              title="Close alert message (can be reopened anytime)"
+            >
+              <span>Close Alert ✕</span>
             </button>
 
             <button

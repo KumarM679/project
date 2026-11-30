@@ -11,7 +11,8 @@ import {
   ShieldAlert,
   LogOut,
   Server,
-  Smartphone
+  Smartphone,
+  MessageSquare
 } from 'lucide-react';
 
 interface NavbarProps {
@@ -35,7 +36,10 @@ export const Navbar: React.FC<NavbarProps> = ({
     setAuthModalOpen,
     logoutUserSession,
     dispatchSmsAlertToUserPhone,
-    isDispatchingSms
+    isDispatchingSms,
+    isAlertMessageOpen,
+    openAlertMessage,
+    closeAlertMessage
   } = useApp();
   const [isApplyingScenario, setIsApplyingScenario] = useState(false);
   const [isEvaluatingAlerts, setIsEvaluatingAlerts] = useState(false);
@@ -211,6 +215,27 @@ export const Navbar: React.FC<NavbarProps> = ({
             >
               <Smartphone className="w-3.5 h-3.5 text-white" />
               <span className="hidden sm:inline">SMS to Phone</span>
+            </button>
+
+            {/* Open / Close Alert Message Toggle */}
+            <button
+              onClick={() => {
+                if (isAlertMessageOpen) {
+                  closeAlertMessage();
+                } else {
+                  openAlertMessage();
+                }
+              }}
+              className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-bold transition-all shadow-xs cursor-pointer ${
+                isAlertMessageOpen
+                  ? 'bg-rose-700 hover:bg-rose-600 text-white'
+                  : 'bg-emerald-600 hover:bg-emerald-500 text-white'
+              }`}
+              title={isAlertMessageOpen ? 'Close the alert message card' : 'Open the alert message card'}
+            >
+              <MessageSquare className="w-3.5 h-3.5" />
+              <span className="hidden md:inline">{isAlertMessageOpen ? 'Close Alert Message ✕' : 'Open Alert Message'}</span>
+              <span className="md:hidden">{isAlertMessageOpen ? 'Close' : 'Alert'}</span>
             </button>
 
             {/* User Account & Alert Subscription Pill */}

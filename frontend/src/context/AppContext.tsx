@@ -91,6 +91,10 @@ interface AppContextType {
   clearOutOfZoneNotice: () => void;
   simulateOutOfZoneLocation: () => void;
   incomingSms: IncomingSmsAlert | null;
+  isAlertMessageOpen: boolean;
+  setIsAlertMessageOpen: (open: boolean) => void;
+  openAlertMessage: () => void;
+  closeAlertMessage: () => void;
   dismissIncomingSms: () => void;
   isDispatchingSms: boolean;
   dispatchSmsAlertToUserPhone: (params?: {
@@ -221,13 +225,54 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   };
 
   // SMS Message Alert Delivery State & Handler
-  const [incomingSms, setIncomingSms] = useState<IncomingSmsAlert | null>(null);
+  const [incomingSms, setIncomingSms] = useState<IncomingSmsAlert | null>(() => {
+    try {
+      const saved = sessionStorage.getItem('jaldrishti_last_sms_alert');
+      if (saved) return JSON.parse(saved);
+    } catch {}
+    return null;
+  });
+  const [isAlertMessageOpen, setIsAlertMessageOpen] = useState<boolean>(false);
   const [isDispatchingSms, setIsDispatchingSms] = useState<boolean>(false);
   const [isSmsReceiptModalOpen, setIsSmsReceiptModalOpen] = useState<boolean>(false);
   const [selectedSmsReceipt, setSelectedSmsReceipt] = useState<IncomingSmsAlert | null>(null);
 
+  const openAlertMessage = () => {
+    if (!incomingSms) {
+      const phone = user.phone || '+91 94480 55501';
+      const loc = reportedFloodLocation?.street_name || (liveLocation ? liveLocation.nearestPlaceName : 'Monitored Smart City Zone');
+      const sev = reportedFloodLocation?.severity === 'red' ? 'CRITICAL' : 'HIGH';
+      const advisory = reportedFloodLocation?.recommendation || 'High runoff risk in low-lying corridors. Proceed with caution.';
+      const body = `🚨 JALDRISHTI EMERGENCY FLOOD ALERT: ${sev} flood risk detected at ${loc}. ${advisory} Helpline: 1533 / 1077. Govt of Karnataka NDMA.`;
+      const placeholder: IncomingSmsAlert = {
+        id: `sms-${Date.now()}`,
+        phone,
+        recipient: user.name,
+        location: loc,
+        severity: sev,
+        sms_body: body,
+        gateway: 'National Disaster Cell Broadcast & Telecom SMS Gateway',
+        timestamp: new Date().toLocaleTimeString()
+      };
+      setIncomingSms(placeholder);
+      setSelectedSmsReceipt(placeholder);
+      try {
+        sessionStorage.setItem('jaldrishti_last_sms_alert', JSON.stringify(placeholder));
+      } catch {}
+    }
+    setIsAlertMessageOpen(true);
+  };
+
+  const closeAlertMessage = () => {
+    setIsAlertMessageOpen(false);
+  };
+
   const dismissIncomingSms = () => {
+    setIsAlertMessageOpen(false);
     setIncomingSms(null);
+    try {
+      sessionStorage.removeItem('jaldrishti_last_sms_alert');
+    } catch {}
   };
 
   const dispatchSmsAlertToUserPhone = async (params?: {
@@ -264,6 +309,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
       setIncomingSms(alertData);
       setSelectedSmsReceipt(alertData);
+      setIsAlertMessageOpen(true);
+      try {
+        sessionStorage.setItem('jaldrishti_last_sms_alert', JSON.stringify(alertData));
+      } catch {}
 
       // Play mobile phone SMS arrival chime
       playDeviceAlertTone('sms_chime');
@@ -291,6 +340,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       };
       setIncomingSms(fallbackData);
       setSelectedSmsReceipt(fallbackData);
+      setIsAlertMessageOpen(true);
+      try {
+        sessionStorage.setItem('jaldrishti_last_sms_alert', JSON.stringify(fallbackData));
+      } catch {}
       playDeviceAlertTone('sms_chime');
       addToast(`📱 Emergency SMS Alert sent to your phone ${targetPhone}!`, 'success');
       return fallbackData;
@@ -693,6 +746,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         clearOutOfZoneNotice,
         simulateOutOfZoneLocation,
         incomingSms,
+        isAlertMessageOpen,
+        setIsAlertMessageOpen,
+        openAlertMessage,
+        closeAlertMessage,
         dismissIncomingSms,
         isDispatchingSms,
         dispatchSmsAlertToUserPhone,
