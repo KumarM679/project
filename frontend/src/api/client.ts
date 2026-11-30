@@ -259,6 +259,12 @@ export const api = {
     return `${API_BASE}/analytics/location-report/pdf?${q.toString()}`;
   },
 
+  getExcelExportUrl: (city?: string) => {
+    const q = new URLSearchParams();
+    if (city && city !== 'All Cities') q.set('city', city);
+    return `${API_BASE}/analytics/export-excel?${q.toString()}`;
+  },
+
   // Activity Logs
   getActivityLogs: (limit = 60) =>
     fetchJson<{ logs: ActivityLog[]; count: number }>(`${API_BASE}/activity-logs?limit=${limit}`),

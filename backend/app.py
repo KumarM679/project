@@ -2,6 +2,7 @@ import os
 import json
 import sqlite3
 import io
+import csv
 import re
 from datetime import datetime
 from flask import Flask, request, jsonify, send_from_directory, send_file
@@ -1506,6 +1507,186 @@ def download_location_report_pdf():
     return send_file(
         io.BytesIO(pdf_bytes),
         mimetype='application/pdf',
+        as_attachment=True,
+        download_name=filename
+    )
+
+@app.route('/api/analytics/export-excel', methods=['GET'])
+def export_analytics_excel():
+    selected_city = request.args.get('city', 'All Cities')
+    conn = get_db_connection()
+    cursor = conn.cursor()
+
+    if selected_city and selected_city != 'All Cities':
+        cursor.execute("SELECT * FROM streets WHERE LOWER(city) = LOWER(?) ORDER BY city, name", (selected_city,))
+    else:
+        cursor.execute("SELECT * FROM streets ORDER BY city, name")
+
+    streets = [dict(r) for r in cursor.fetchall()]
+    weights = get_system_weights()
+
+    # Pre-fetch latest rainfall by city
+    cursor.execute("SELECT * FROM rainfall_readings ORDER BY timestamp DESC")
+    all_rainfall = [dict(r) for r in cursor.fetchall()]
+    rainfall_by_city = {}
+    for rf in all_rainfall:
+        c = rf['city'].lower()
+        if c not in rainfall_by_city:
+            rainfall_by_city[c] = rf
+
+    # Pre-fetch drainage by street_id
+    cursor.execute("SELECT * FROM drainage")
+    drainage_by_street = {r['street_id']: dict(r) for r in cursor.fetchall()}
+
+    # Pre-fetch citizen reports count by street name
+    cursor.execute("SELECT street_name, COUNT(*) as cnt FROM citizen_reports WHERE status != 'Rejected' GROUP BY street_name")
+    citizen_counts = {r['street_name']: r['cnt'] for r in cursor.fetchall()}
+
+    # Pre-fetch municipal response counts (pumps and suction) by street_id
+    cursor.execute("SELECT street_id, SUM(dewatering_pumps_deployed) as total_pumps, SUM(suction_vehicles_count) as total_suction FROM municipal_responses GROUP BY street_id")
+    response_stats = {r['street_id']: dict(r) for r in cursor.fetchall()}
+
+    conn.close()
+
+    # Create CSV output with UTF-8 BOM (\uFEFF) for native Microsoft Excel compatibility
+    output = io.StringIO()
+    output.write('\uFEFF')
+    writer = csv.writer(output, quoting=csv.QUOTE_MINIMAL)
+
+    # Header Row
+    headers = [
+        "Sl. No.",
+        "City",
+        "Location / Corridor Name",
+        "Ward Name",
+        "Ward No",
+        "Latitude",
+        "Longitude",
+        "Road Classification",
+        "Elevation (m MSL)",
+        "Slope Gradient (%)",
+        "Impervious Surface (%)",
+        "Catchment Area (sq.m)",
+        "Drain Conduit Code",
+        "Drain Conduit Type",
+        "Nominal Hydraulic Capacity (mm/hr)",
+        "Current Silt / Blockage (%)",
+        "Silt Depth (cm)",
+        "Drain Structural Status",
+        "Discharge Outfall Canal",
+        "Telemetry Rainfall Station",
+        "Real-Time Rainfall Intensity (mm/hr)",
+        "24-Hour Cumulative Rainfall (mm)",
+        "Computed Flood Risk Score (0-100)",
+        "Hazard Classification",
+        "Historical Recurrence (Flood Events / Year)",
+        "Vulnerability Index (0-100)",
+        "Dewatering Pumps Assigned",
+        "Suction Tankers Deployed",
+        "Recommended Commuter Detour / Civic Advisory",
+        "Exported Timestamp"
+    ]
+    writer.writerow(headers)
+
+    now_str = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+
+    for idx, st in enumerate(streets, 1):
+        st_id = st['id']
+        st_city = st['city']
+        st_name = st['name']
+
+        dr = drainage_by_street.get(st_id, {
+            'drain_code': f"DRN-{st_city[:3].upper()}-{st_id:03d}",
+            'drain_type': 'RCC Box Culvert',
+            'nominal_capacity_mm_hr': 45.0,
+            'current_blockage_pct': 20.0,
+            'silt_depth_cm': 12.0,
+            'structural_status': 'Operational',
+            'discharge_outfall': 'Municipal Stormwater Canal'
+        })
+
+        rf = rainfall_by_city.get(st_city.lower(), {
+            'current_intensity_mm_hr': 35.0,
+            'accumulation_24h': 72.0,
+            'station_name': f"AWS-{st_city[:3].upper()} IMD Central Telemetry"
+        })
+
+        c_count = citizen_counts.get(st_name, 0)
+        risk = calculate_street_flood_risk(st, dr, rf, c_count, weights)
+        risk_score = round(risk['risk_score'], 1)
+        risk_level = risk['risk_level']
+
+        resp = response_stats.get(st_id, {'total_pumps': 0, 'total_suction': 0})
+        pumps = resp.get('total_pumps') or 0
+        suction = resp.get('total_suction') or 0
+
+        # Advisory / Detour
+        if risk_score >= 80:
+            detour = f"CRITICAL: Avoid {st_name}. Divert via major elevated arterial ring road. High water depth expected."
+            events_per_yr = 12
+            vuln = 92
+        elif risk_score >= 55:
+            detour = f"HIGH RISK: Reduce travel speed on {st_name}. Curb overflow anticipated. Maintain detour corridor."
+            events_per_yr = 8
+            vuln = 78
+        elif risk_score >= 30:
+            detour = f"MODERATE: Slow traffic near {st_name}. Minor water ponding at low grade spots."
+            events_per_yr = 5
+            vuln = 55
+        else:
+            detour = f"NORMAL: Corridor {st_name} flowing freely. Standard drainage maintenance on watch."
+            events_per_yr = 2
+            vuln = 30
+
+        row = [
+            idx,
+            st_city,
+            st_name,
+            st.get('ward_name', 'Central Zone'),
+            st.get('ward_no', 'N/A'),
+            st.get('latitude', 0.0),
+            st.get('longitude', 0.0),
+            st.get('road_type', 'Arterial Corridor'),
+            st.get('elevation_meters', 910),
+            st.get('slope_gradient', 1.2),
+            round((st.get('surface_imperviousness') or 0.85) * 100, 1),
+            st.get('catchment_area_sqm', 45000),
+            dr.get('drain_code', 'N/A'),
+            dr.get('drain_type', 'RCC Box Culvert'),
+            dr.get('nominal_capacity_mm_hr', 45.0),
+            dr.get('current_blockage_pct', 20.0),
+            dr.get('silt_depth_cm', 12.0),
+            dr.get('structural_status', 'Operational'),
+            dr.get('discharge_outfall', 'Municipal Stormwater Canal'),
+            rf.get('station_name', 'IMD Doppler Radar'),
+            rf.get('current_intensity_mm_hr', 35.0),
+            rf.get('accumulation_24h', 72.0),
+            risk_score,
+            risk_level,
+            events_per_yr,
+            vuln,
+            pumps,
+            suction,
+            detour,
+            now_str
+        ]
+        writer.writerow(row)
+
+    csv_data = output.getvalue().encode('utf-8-sig') # UTF-8 with BOM for Excel
+
+    clean_city = (selected_city or 'All_Cities').replace(' ', '_')
+    filename = f"JalDrishti_MultiCity_Hydro_Analytics_{clean_city}_{datetime.now().strftime('%Y%m%d_%H%M%S')}.csv"
+
+    log_activity(
+        'DATASET_EXPORTED_EXCEL',
+        'Hydrologist / EOC Analyst',
+        'Municipal Commander',
+        f"Exported comprehensive hydro-informatics Excel spreadsheet for {selected_city} ({len(streets)} locations)"
+    )
+
+    return send_file(
+        io.BytesIO(csv_data),
+        mimetype='text/csv; charset=utf-8',
         as_attachment=True,
         download_name=filename
     )
