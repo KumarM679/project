@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useApp, ReportedFloodLocation } from '../context/AppContext';
 import { api } from '../api/client';
-import { playDeviceAlertTone, stopDeviceAlertTone, triggerDeviceNotification } from '../utils/soundAlert';
+import { playDeviceAlertTone, stopDeviceAlertTone, triggerDeviceNotification, playAreaAlert } from '../utils/soundAlert';
 import { getPlacesForZone } from '../utils/operationalZones';
 import {
   Radio,
@@ -75,10 +75,10 @@ export const DeviceAlertBanner: React.FC<DeviceAlertBannerProps> = ({ onNavigate
   const handleCheckLiveLocation = async (placeName?: string) => {
     setIsCheckingLocation(true);
     try {
-      const loc = await checkLiveLocation(placeName);
+      const loc = await checkLiveLocation(placeName, true);
       if (loc) {
         addToast(
-          `📍 Lively Location Checked: ${loc.nearestPlaceName} (${loc.distanceKm} km away • ${loc.riskLevel} Risk). Device alert armed!`,
+          `📍 Live Location Checked: ${loc.nearestPlaceName} (${loc.distanceKm} km away • ${loc.riskLevel} Risk). Active flood alert and live sound armed for your area!`,
           loc.riskLevel === 'Critical' ? 'error' : 'warning'
         );
       }
@@ -157,13 +157,9 @@ export const DeviceAlertBanner: React.FC<DeviceAlertBannerProps> = ({ onNavigate
 
       setAvailableLocations(list);
 
-      // Automatically update alert location by the latest flood report if not explicitly pinned
-      if (!reportedFloodLocation || list.length > 0) {
-        // If current selection is not in the new list, pick the most recent/severe report
-        const currentStillValid = reportedFloodLocation && list.some(l => l.street_name === reportedFloodLocation.street_name);
-        if (!currentStillValid) {
-          setReportedFloodLocation(list[0]);
-        }
+      // Only set initial fallback if neither reportedFloodLocation nor liveLocation is active
+      if (!reportedFloodLocation && !liveLocation && list.length > 0) {
+        setReportedFloodLocation(list[0]);
       }
     });
 
@@ -176,19 +172,33 @@ export const DeviceAlertBanner: React.FC<DeviceAlertBannerProps> = ({ onNavigate
     return null;
   }
 
-  // Active flood report details
-  const activeLoc: ReportedFloodLocation = reportedFloodLocation || availableLocations[0] || {
-    street_name: 'Majestic KSR Railway Underpass',
-    ward_name: 'Ward 94 Corridor',
-    city: 'Bengaluru',
-    severity: 'orange',
-    water_depth: 'Knee Deep (30-45cm)',
-    report_type: 'Waterlogged Road',
-    message: 'MODERATE RISK: Water accumulation detected at underpass low spots.',
-    recommendation: 'Crawl speed 20 km/h or detour via elevated flyover.',
-    source: 'sensor_alert',
-    timestamp: 'Live'
-  };
+  // Active flood report details: User's Live Location is the primary source!
+  const activeLoc: ReportedFloodLocation =
+    reportedFloodLocation ||
+    (liveLocation ? {
+      street_name: liveLocation.nearestPlaceName,
+      ward_name: liveLocation.nearestWard,
+      city: liveLocation.city,
+      severity: liveLocation.riskLevel === 'Critical' ? 'red' : liveLocation.riskLevel === 'High' ? 'orange' : 'yellow',
+      water_depth: liveLocation.riskLevel === 'Critical' ? 'Knee Deep (30-45cm)' : 'Ankle Deep (15-20cm)',
+      report_type: 'Live Location GPS Corridor',
+      message: `🚨 LIVE FLOOD ALERT IN YOUR CURRENT AREA: You are currently located at ${liveLocation.nearestPlaceName} (${liveLocation.nearestWard}, ${liveLocation.city}). Hazard level is ${liveLocation.riskLevel.toUpperCase()} FLOOD RISK. ${liveLocation.advisory}`,
+      recommendation: liveLocation.advisory,
+      source: 'live_location',
+      timestamp: liveLocation.checkedAt
+    } : null) ||
+    availableLocations[0] || {
+      street_name: 'Majestic KSR Railway Underpass',
+      ward_name: 'Ward 94 Corridor',
+      city: 'Bengaluru',
+      severity: 'orange',
+      water_depth: 'Knee Deep (30-45cm)',
+      report_type: 'Waterlogged Road',
+      message: 'MODERATE RISK: Water accumulation detected at underpass low spots.',
+      recommendation: 'Crawl speed 20 km/h or detour via elevated flyover.',
+      source: 'sensor_alert',
+      timestamp: 'Live'
+    };
 
   const handlePlaySiren = () => {
     if (isSounding) {
@@ -197,8 +207,8 @@ export const DeviceAlertBanner: React.FC<DeviceAlertBannerProps> = ({ onNavigate
       addToast('Emergency alarm silenced', 'info');
     } else {
       setIsSounding(true);
-      // Play pure audible siren tone - NO vibration
-      playDeviceAlertTone('emergency');
+      // Play pure audible siren tone and announce live located area name
+      playAreaAlert(activeLoc.street_name, activeLoc.severity === 'red' ? 'emergency' : 'warning');
       addToast(`🔊 Audible Emergency Siren Sounding for ${activeLoc.street_name}!`, 'warning');
       setTimeout(() => setIsSounding(false), 4400);
     }
@@ -267,11 +277,11 @@ export const DeviceAlertBanner: React.FC<DeviceAlertBannerProps> = ({ onNavigate
               <Radio className="w-4 h-4" />
             </span>
             <span className="font-extrabold text-amber-300 flex items-center gap-1.5">
-              <AlertTriangle className="w-3.5 h-3.5 text-rose-500" />
-              Active Flood Alert:
+              <AlertTriangle className="w-3.5 h-3.5 text-rose-500 animate-bounce" />
+              Active Flood Alert in Your Area:
             </span>
-            <span className="text-white font-bold truncate max-w-sm sm:max-w-md">
-              {activeLoc.street_name}
+            <span className="text-white font-black truncate max-w-sm sm:max-w-md bg-rose-950 px-2 py-0.5 rounded border border-rose-700">
+              📍 {activeLoc.street_name}
             </span>
             <span className="text-rose-300 font-semibold hidden sm:inline">
               ({activeLoc.water_depth || 'Flood Warning'})
@@ -317,28 +327,76 @@ export const DeviceAlertBanner: React.FC<DeviceAlertBannerProps> = ({ onNavigate
               <strong className="text-white underline decoration-amber-400 font-black">{user.name}</strong>
             </span>
 
-            {/* Dynamic Flood Report Location Dropdown */}
+            {/* 🚨 PROMINENT ACTIVE FLOOD ALERT IN YOUR LIVE AREA */}
+            <div className="flex items-center gap-2 bg-gradient-to-r from-rose-950 via-rose-900 to-red-950 border-2 border-amber-400 px-3 py-1.5 rounded-xl shadow-md min-w-0">
+              <span className="text-[10px] font-black uppercase tracking-wider text-amber-300 flex items-center gap-1 flex-shrink-0">
+                <AlertTriangle className="w-3.5 h-3.5 text-amber-400 animate-bounce" />
+                ACTIVE FLOOD ALERT:
+              </span>
+              <span className="text-xs font-black text-white truncate max-w-[200px] sm:max-w-xs flex items-center gap-1">
+                <MapPin className="w-3.5 h-3.5 text-rose-400 flex-shrink-0" />
+                <span className="underline decoration-amber-400 font-extrabold">{activeLoc.street_name}</span>
+                {activeLoc.ward_name && (
+                  <span className="text-rose-200 text-[10px] font-semibold hidden md:inline">({activeLoc.ward_name})</span>
+                )}
+              </span>
+              <span className="text-[10px] bg-rose-600 text-white font-black px-1.5 py-0.5 rounded font-mono uppercase flex-shrink-0">
+                {activeLoc.severity === 'red' ? 'CRITICAL' : 'HIGH RISK'}
+              </span>
+            </div>
+
+            {/* Switch Area / Select Hotspot Dropdown */}
             <div className="relative">
               <button
                 onClick={() => setIsLocationSelectorOpen(!isLocationSelectorOpen)}
-                className="inline-flex items-center gap-1.5 text-xs font-black px-3 py-1.5 rounded-lg bg-amber-400 text-slate-950 hover:bg-amber-300 transition-all shadow-sm cursor-pointer hover:scale-102"
-                title="Click to change alert location based on citizen flood reports or check operational zone places"
+                className="inline-flex items-center gap-1.5 text-xs font-bold px-2.5 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-white border border-white/20 transition-all cursor-pointer shadow-xs"
+                title="Change active alert area or view monitored hotspots"
               >
-                <MapPin className="w-3.5 h-3.5 text-rose-700" />
-                <span className="truncate max-w-[220px]">
-                  {activeLoc.street_name}
-                </span>
-                <span className="text-[10px] bg-slate-900/20 px-1.5 py-0.5 rounded font-bold">
-                  {activeLoc.water_depth || 'Flood Report'}
-                </span>
-                <ChevronDown className="w-3.5 h-3.5" />
+                <span>Switch Area</span>
+                <ChevronDown className="w-3.5 h-3.5 text-amber-300" />
               </button>
 
               {/* Dropdown list of live flood reports & alerts */}
               {isLocationSelectorOpen && (
-                <div className="absolute top-full left-0 mt-1 w-84 bg-slate-900 border border-slate-700 rounded-xl shadow-2xl z-50 p-2 space-y-1.5 max-h-96 overflow-y-auto">
+                <div className="absolute top-full left-0 mt-1 w-88 bg-slate-900 border border-slate-700 rounded-xl shadow-2xl z-50 p-2 space-y-1.5 max-h-96 overflow-y-auto">
+                  {/* Pinned: Use My Current Live Location */}
+                  {liveLocation && (
+                    <button
+                      onClick={() => {
+                        const liveLoc: ReportedFloodLocation = {
+                          street_name: liveLocation.nearestPlaceName,
+                          ward_name: liveLocation.nearestWard,
+                          city: liveLocation.city,
+                          severity: liveLocation.riskLevel === 'Critical' ? 'red' : 'orange',
+                          water_depth: liveLocation.riskLevel === 'Critical' ? 'Knee Deep (30-45cm)' : 'Ankle Deep (15-20cm)',
+                          report_type: 'Live Location GPS Corridor',
+                          message: `🚨 LIVE FLOOD ALERT IN YOUR CURRENT AREA: You are currently located at ${liveLocation.nearestPlaceName} (${liveLocation.nearestWard}, ${liveLocation.city}). Hazard level is ${liveLocation.riskLevel.toUpperCase()} FLOOD RISK. ${liveLocation.advisory}`,
+                          recommendation: liveLocation.advisory,
+                          source: 'live_location',
+                          timestamp: liveLocation.checkedAt
+                        };
+                        setReportedFloodLocation(liveLoc);
+                        setIsLocationSelectorOpen(false);
+                        addToast(`Active flood alert set to your live location: ${liveLocation.nearestPlaceName}`, 'info');
+                        playAreaAlert(liveLocation.nearestPlaceName, liveLocation.riskLevel === 'Critical' ? 'emergency' : 'warning');
+                      }}
+                      className="w-full text-left p-2.5 rounded-lg text-xs bg-emerald-950/80 border border-emerald-400 text-white transition-all flex items-start gap-2 hover:bg-emerald-900 shadow-sm mb-1.5 cursor-pointer"
+                    >
+                      <Navigation className="w-4 h-4 text-emerald-400 flex-shrink-0 mt-0.5 animate-pulse" />
+                      <div className="flex-1 min-w-0">
+                        <div className="font-extrabold text-emerald-300 flex items-center justify-between">
+                          <span>📍 Use My Live Location ({liveLocation.nearestPlaceName})</span>
+                          <span className="text-[9px] bg-emerald-500 text-slate-950 px-1 py-0.2 rounded font-black">LIVE</span>
+                        </div>
+                        <div className="text-[10px] text-emerald-200/80 truncate">
+                          {liveLocation.nearestWard} • {liveLocation.distanceKm} km away • {liveLocation.riskLevel} Risk
+                        </div>
+                      </div>
+                    </button>
+                  )}
+
                   <div className="text-[10px] font-bold text-slate-400 uppercase tracking-wider px-2 py-1 flex items-center justify-between border-b border-slate-800">
-                    <span>Live Flood Reports & Hotspots</span>
+                    <span>Monitored Areas & Hotspots</span>
                     <span className="text-amber-400">{availableLocations.length} active</span>
                   </div>
 
@@ -349,7 +407,7 @@ export const DeviceAlertBanner: React.FC<DeviceAlertBannerProps> = ({ onNavigate
                         setReportedFloodLocation(loc);
                         setIsLocationSelectorOpen(false);
                         addToast(`Alert location changed to ${loc.street_name}`, 'info');
-                        playDeviceAlertTone('chime');
+                        playAreaAlert(loc.street_name, loc.severity === 'red' ? 'emergency' : 'warning');
                       }}
                       className={`w-full text-left p-2 rounded-lg text-xs transition-all flex items-start gap-2 ${
                         activeLoc.street_name === loc.street_name

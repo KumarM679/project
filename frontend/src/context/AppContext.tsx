@@ -8,7 +8,7 @@ import {
   evaluateLocationGeofence,
   MAX_OPERATIONAL_RADIUS_KM
 } from '../utils/operationalZones';
-import { playDeviceAlertTone, stopDeviceAlertTone, triggerDeviceNotification } from '../utils/soundAlert';
+import { playDeviceAlertTone, stopDeviceAlertTone, triggerDeviceNotification, playAreaAlert } from '../utils/soundAlert';
 
 export interface ToastMessage {
   id: string;
@@ -157,7 +157,22 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   });
   const [activeCity, setActiveCity] = useState<string>('All Cities');
   const [isAuthModalOpen, setAuthModalOpen] = useState<boolean>(false);
-  const [reportedFloodLocation, setReportedFloodLocation] = useState<ReportedFloodLocation | null>(null);
+  const [reportedFloodLocation, setReportedFloodLocation] = useState<ReportedFloodLocation | null>(() => {
+    const places = getPlacesForZone('Bengaluru');
+    const defaultPlace = places[0];
+    return {
+      street_name: defaultPlace.name,
+      ward_name: defaultPlace.ward_name,
+      city: defaultPlace.city,
+      severity: defaultPlace.default_risk === 'Critical' ? 'red' : 'orange',
+      water_depth: defaultPlace.default_risk === 'Critical' ? 'Knee Deep (30-45cm)' : 'Ankle Deep (15-20cm)',
+      report_type: 'Live Location GPS Corridor',
+      message: `🚨 LIVE FLOOD ALERT IN YOUR AREA: You are currently located at ${defaultPlace.name} (${defaultPlace.ward_name}, ${defaultPlace.city}). Hazard level is ${defaultPlace.default_risk.toUpperCase()} FLOOD RISK. ${defaultPlace.advisory}`,
+      recommendation: defaultPlace.advisory,
+      source: 'live_location',
+      timestamp: 'Live Now'
+    };
+  });
 
   // By default, require user login/registration first before showing dashboard
   const [user, setUser] = useState<UserSession>(() => {
@@ -435,39 +450,39 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     setLiveLocation(updated);
     setLiveTrackingStatus('active');
 
+    // 📍 Always synchronize the active flood alert directly to where the user is live located!
+    setReportedFloodLocation({
+      street_name: nearest.place.name,
+      ward_name: nearest.place.ward_name,
+      city: nearest.place.city,
+      severity: nearest.place.default_risk === 'Critical' ? 'red' : nearest.place.default_risk === 'High' ? 'orange' : 'yellow',
+      water_depth: nearest.place.default_risk === 'Critical' ? 'Knee Deep (30-45cm)' : nearest.place.default_risk === 'High' ? 'Ankle-to-Knee Deep (20-30cm)' : 'Minor Pooling (5-15cm)',
+      report_type: 'Live Location GPS Corridor',
+      message: `🚨 LIVE FLOOD ALERT IN YOUR CURRENT AREA: You are currently located at ${nearest.place.name} (${nearest.place.ward_name}, ${nearest.place.city}). Hazard level is ${nearest.place.default_risk.toUpperCase()} FLOOD RISK. ${nearest.place.advisory}`,
+      recommendation: nearest.place.advisory,
+      source: 'live_location',
+      timestamp: nowTime
+    });
+
     if (shouldAlert) {
       const now = Date.now();
-      // Throttle loud audio sirens to once every 20 seconds unless explicitly forced
-      if (forceAlert || (now - lastAlertTimeRef.current > 20000)) {
+      // Throttle loud audio sirens to once every 15 seconds unless explicitly forced
+      if (forceAlert || (now - lastAlertTimeRef.current > 15000)) {
         lastAlertTimeRef.current = now;
 
-        // 1. Immediately allocate banner & nowcast to this flood hazard
-        setReportedFloodLocation({
-          street_name: nearest.place.name,
-          ward_name: nearest.place.ward_name,
-          city: nearest.place.city,
-          severity: nearest.place.default_risk === 'Critical' ? 'red' : 'orange',
-          water_depth: nearest.place.default_risk === 'Critical' ? 'Knee Deep (30-45cm)' : 'Ankle Deep (15-20cm)',
-          report_type: 'Live GPS Proximity Warning',
-          message: `🚨 PROXIMITY HAZARD ALERT: You are ${nearest.distanceKm} km from ${nearest.place.name} (${nearest.place.ward_name}). ${nearest.place.default_risk.toUpperCase()} flood risk detected!`,
-          recommendation: nearest.place.advisory,
-          source: 'live_location',
-          timestamp: nowTime
-        });
-
-        // 2. Play pure audible emergency siren tone ONLY if user has sound alerts enabled
+        // 2. Play acoustic siren tone & speak the live area name aloud
         if (user.sound_alerts_enabled !== false) {
-          playDeviceAlertTone(nearest.place.default_risk === 'Critical' ? 'emergency' : 'warning');
+          playAreaAlert(nearest.place.name, nearest.place.default_risk === 'Critical' ? 'emergency' : 'warning');
         }
 
         // 3. Trigger native device browser/OS push notification
         triggerDeviceNotification(
-          `🚨 LIVE FLOOD PROXIMITY ALERT: ${nearest.place.name}`,
-          `Hazard proximity warning: You are ${nearest.distanceKm} km from ${nearest.place.name}. ${nearest.place.default_risk} risk! ${nearest.place.advisory}`
+          `🚨 LIVE FLOOD ALERT: ${nearest.place.name}`,
+          `Hazard alert in your live area: You are located at ${nearest.place.name} (${nearest.distanceKm} km to choke point). ${nearest.place.default_risk} risk! ${nearest.place.advisory}`
         );
 
         addToast(
-          `🚨 HAZARD IN PROXIMITY: ${nearest.place.name} is ${nearest.distanceKm} km away (${nearest.place.default_risk} Risk). Emergency siren active!`,
+          `🚨 LIVE FLOOD ALERT: ${nearest.place.name} is your live area (${nearest.place.default_risk} Risk). Emergency siren active!`,
           'error'
         );
 
@@ -475,7 +490,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         if (user.sms_alerts_enabled !== false && user.phone) {
           dispatchSmsAlertToUserPhone({
             location: `${nearest.place.name} (${nearest.place.ward_name})`,
-            message: `${nearest.place.default_risk.toUpperCase()} flood hazard detected. ${nearest.place.advisory}`,
+            message: `${nearest.place.default_risk.toUpperCase()} flood hazard in your live area. ${nearest.place.advisory}`,
             severity: nearest.place.default_risk
           }).catch(err => console.warn('Auto SMS dispatch warning:', err));
         }
@@ -553,7 +568,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   const checkLiveLocation = async (
     manualPlaceName?: string,
-    forceAlert: boolean = false,
+    forceAlert: boolean = true,
     silent: boolean = false
   ): Promise<UserLiveLocation | null> => {
     const places = getPlacesForZone(activeCity);

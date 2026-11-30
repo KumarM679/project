@@ -288,6 +288,35 @@ export const playDeviceAlertTone = (type: 'emergency' | 'warning' | 'chime' | 's
 };
 
 /**
+ * Plays the audible alert tone and vocally announces the live located area name.
+ */
+export const playAreaAlert = (areaName: string, type: 'emergency' | 'warning' | 'chime' = 'emergency') => {
+  if (isAudioMutedGlobal) return;
+  
+  // 1. Play synthesized acoustic emergency siren
+  playDeviceAlertTone(type);
+
+  // 2. Announce the live area name via Web Speech Synthesis if available
+  if ('speechSynthesis' in window) {
+    try {
+      window.speechSynthesis.cancel();
+      const cleanName = areaName.split('(')[0].replace(/underpass|flyover|junction/gi, (match) => match).trim();
+      const utterance = new SpeechSynthesisUtterance(`Live flood alert for ${cleanName}. Maintain caution.`);
+      utterance.rate = 1.05;
+      utterance.pitch = 1.0;
+      utterance.volume = 1.0;
+      setTimeout(() => {
+        if (!isAudioMutedGlobal) {
+          window.speechSynthesis.speak(utterance);
+        }
+      }, 600);
+    } catch (e) {
+      console.warn('Speech synthesis notice:', e);
+    }
+  }
+};
+
+/**
  * Native OS / Browser notification dispatch for connected device
  */
 export const triggerDeviceNotification = (title: string, body: string): Promise<boolean> => {
