@@ -41,9 +41,6 @@ export const DeviceAlertBanner: React.FC<DeviceAlertBannerProps> = ({ onNavigate
     checkLiveLocation,
     isLiveTrackingActive,
     toggleLiveTracking,
-    liveTrackingStatus,
-    proximityThresholdKm,
-    simulateUserLocation,
     simulateOutOfZoneLocation,
     dispatchSmsAlertToUserPhone,
     isDispatchingSms: isGlobalDispatchingSms

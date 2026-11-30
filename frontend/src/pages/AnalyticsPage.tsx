@@ -9,21 +9,13 @@ import {
   MapPin,
   AlertTriangle,
   Layers,
-  Droplets,
   Clock,
   Building2,
   TrendingUp,
-  CheckCircle2,
-  Truck,
-  ArrowDownRight,
-  ShieldAlert,
   Compass,
   Activity,
   FileSpreadsheet,
-  Download,
-  Database,
-  Globe,
-  Table
+  Download
 } from 'lucide-react';
 
 export const AnalyticsPage: React.FC = () => {
