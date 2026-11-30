@@ -18,5 +18,9 @@ echo   - Public Web Link: (Look for URL below ending in .trycloudflare.com)
 echo   Share the trycloudflare.com URL with anyone to view your live app!
 echo ========================================================
 echo.
-cloudflared.exe tunnel --url http://127.0.0.1:5000
+if not exist "%~dp0cloudflared.exe" (
+    echo Downloading cloudflared tunnel client...
+    powershell -Command "Invoke-WebRequest -Uri 'https://github.com/cloudflare/cloudflared/releases/latest/download/cloudflared-windows-amd64.exe' -OutFile '%~dp0cloudflared.exe'"
+)
+"%~dp0cloudflared.exe" tunnel --url http://127.0.0.1:5000
 pause
