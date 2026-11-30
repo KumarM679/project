@@ -24,7 +24,8 @@ import {
   MessageSquare,
   Send,
   CheckCircle2,
-  AlertOctagon
+  AlertOctagon,
+  X
 } from 'lucide-react';
 
 interface DeviceAlertBannerProps {
@@ -259,26 +260,35 @@ export const DeviceAlertBanner: React.FC<DeviceAlertBannerProps> = ({ onNavigate
 
   if (isAlertClosed) {
     return (
-      <aside aria-label="Collapsed Emergency Alert" className="bg-slate-900 border-b-2 border-rose-600/80 text-white shadow-md">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 py-2 flex items-center justify-between gap-3 text-xs flex-wrap">
+      <aside aria-label="Collapsed Emergency Alert" className="bg-slate-950 border-b-2 border-rose-600 text-white shadow-xl transition-all">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 py-2.5 flex items-center justify-between gap-3 text-xs flex-wrap">
           <div className="flex items-center gap-2.5 truncate">
             <span className="p-1 rounded bg-rose-600/30 text-rose-400 flex-shrink-0 animate-pulse">
-              <Radio className="w-3.5 h-3.5" />
+              <Radio className="w-4 h-4" />
             </span>
-            <span className="font-extrabold text-amber-300">Active Flood Alert Message:</span>
-            <span className="text-slate-200 font-semibold truncate max-w-sm sm:max-w-md">
-              {activeLoc.street_name} ({activeLoc.water_depth || 'Flood Warning'})
+            <span className="font-extrabold text-amber-300 flex items-center gap-1.5">
+              <AlertTriangle className="w-3.5 h-3.5 text-rose-500" />
+              Active Flood Alert:
             </span>
-            <span className="text-[10px] bg-rose-950 text-rose-300 px-1.5 py-0.5 rounded border border-rose-800 font-bold hidden sm:inline">
+            <span className="text-white font-bold truncate max-w-sm sm:max-w-md">
+              {activeLoc.street_name}
+            </span>
+            <span className="text-rose-300 font-semibold hidden sm:inline">
+              ({activeLoc.water_depth || 'Flood Warning'})
+            </span>
+            <span className="text-[10px] bg-rose-950 text-rose-300 px-2 py-0.5 rounded border border-rose-800 font-bold font-mono hidden md:inline">
               {activeLoc.severity === 'red' ? 'CRITICAL' : 'HIGH'}
             </span>
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2 flex-shrink-0">
             <button
-              onClick={() => setIsAlertClosed(false)}
-              className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold bg-rose-600 hover:bg-rose-500 text-white shadow-sm transition-all cursor-pointer hover:scale-105 active:scale-95"
-              title="Open full flood alert message"
+              onClick={() => {
+                setIsAlertClosed(false);
+                setIsMinimized(false);
+              }}
+              className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-black bg-rose-600 hover:bg-rose-500 text-white shadow-md transition-all cursor-pointer hover:scale-105 active:scale-95"
+              title="Open full flood alert message and controls"
             >
               <span>Open Alert Message</span>
               <ChevronDown className="w-3.5 h-3.5" />
@@ -290,306 +300,360 @@ export const DeviceAlertBanner: React.FC<DeviceAlertBannerProps> = ({ onNavigate
   }
 
   return (
-    <aside aria-label="Emergency Flood Advisory" className="bg-gradient-to-r from-rose-950 via-rose-900 to-amber-950 text-white shadow-md border-b-2 border-rose-500 transition-all duration-300">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 py-2.5">
-        <div className="flex items-center justify-between gap-3 flex-wrap">
-          {/* Header & Status Indicator */}
-          <div className="flex items-center gap-2.5 flex-wrap flex-1 min-w-0">
+    <aside aria-label="Emergency Flood Advisory" className="bg-gradient-to-r from-rose-950 via-rose-900 to-amber-950 text-white shadow-xl border-b-2 border-rose-500 transition-all duration-300">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 py-3 space-y-2.5">
+        
+        {/* ROW 1: Emergency Identity, Location Selector & Pinned Open/Close Controls */}
+        <div className="flex items-center justify-between gap-3 flex-wrap border-b border-rose-800/40 pb-2">
+          {/* Left: Broadcast Beacon + Allocation Badge + Location Hotspot Picker */}
+          <div className="flex items-center gap-2.5 flex-wrap min-w-0">
             <span className={`p-1.5 rounded-lg text-white shadow-sm flex-shrink-0 animate-pulse ${isCritical ? 'bg-red-600' : 'bg-rose-600'}`}>
               <Radio className="w-4 h-4" />
             </span>
 
-            <div className="flex items-center gap-2 flex-wrap">
-              <span className="text-[11px] font-black uppercase tracking-wider bg-rose-500/40 border border-rose-300/40 px-2 py-0.5 rounded text-rose-100 flex items-center gap-1">
-                <Smartphone className="w-3 h-3 text-amber-300" />
-                Alert Allocated to: <strong className="text-white underline decoration-amber-400">{user.name}</strong>
-              </span>
+            <span className="text-[11px] font-black uppercase tracking-wider bg-rose-500/40 border border-rose-300/40 px-2.5 py-1.5 rounded-lg text-rose-100 flex items-center gap-1.5 shadow-xs">
+              <Smartphone className="w-3.5 h-3.5 text-amber-300" />
+              <span>Alert Allocated to:</span>
+              <strong className="text-white underline decoration-amber-400 font-black">{user.name}</strong>
+            </span>
 
-              {/* Live Tracking Status & Toggle */}
+            {/* Dynamic Flood Report Location Dropdown */}
+            <div className="relative">
               <button
-                type="button"
-                onClick={toggleLiveTracking}
-                className={`inline-flex items-center gap-1.5 text-xs font-bold px-2.5 py-1 rounded-md border transition-all shadow-xs cursor-pointer ${
-                  isLiveTrackingActive
-                    ? 'bg-teal-950/80 border-teal-400/50 text-teal-200 hover:bg-teal-900'
-                    : 'bg-slate-900/80 border-slate-700 text-slate-300 hover:bg-slate-850'
-                }`}
-                title={isLiveTrackingActive ? "Real-time GPS tracking active. Click to pause." : "Tracking paused. Click to resume."}
+                onClick={() => setIsLocationSelectorOpen(!isLocationSelectorOpen)}
+                className="inline-flex items-center gap-1.5 text-xs font-black px-3 py-1.5 rounded-lg bg-amber-400 text-slate-950 hover:bg-amber-300 transition-all shadow-sm cursor-pointer hover:scale-102"
+                title="Click to change alert location based on citizen flood reports or check operational zone places"
               >
-                <span className={`w-2 h-2 rounded-full ${isLiveTrackingActive ? 'bg-teal-400 animate-ping' : 'bg-slate-500'}`} />
-                <Navigation className="w-3.5 h-3.5 text-teal-300" />
-                <span>{isLiveTrackingActive ? 'Tracking: ON' : 'Tracking: PAUSED'}</span>
-                {liveLocation && (
-                  <span className="text-[10px] bg-teal-400/20 text-teal-200 px-1 rounded font-bold">
-                    {liveLocation.nearestPlaceName.split(' ')[0]} ({liveLocation.distanceKm} km)
-                  </span>
-                )}
+                <MapPin className="w-3.5 h-3.5 text-rose-700" />
+                <span className="truncate max-w-[220px]">
+                  {activeLoc.street_name}
+                </span>
+                <span className="text-[10px] bg-slate-900/20 px-1.5 py-0.5 rounded font-bold">
+                  {activeLoc.water_depth || 'Flood Report'}
+                </span>
+                <ChevronDown className="w-3.5 h-3.5" />
               </button>
 
-              {/* Automatic Proximity Danger Badge */}
-              {liveLocation?.proximityAlertTriggered && (
-                <div className="inline-flex items-center gap-1.5 text-xs font-black px-2.5 py-1 rounded-md bg-rose-600 text-white animate-pulse border border-white/50 shadow-md">
-                  <AlertTriangle className="w-3.5 h-3.5 text-amber-300" />
-                  <span>HAZARD ALERT: {liveLocation.distanceKm} KM TO FLOOD ZONE!</span>
+              {/* Dropdown list of live flood reports & alerts */}
+              {isLocationSelectorOpen && (
+                <div className="absolute top-full left-0 mt-1 w-84 bg-slate-900 border border-slate-700 rounded-xl shadow-2xl z-50 p-2 space-y-1.5 max-h-96 overflow-y-auto">
+                  <div className="text-[10px] font-bold text-slate-400 uppercase tracking-wider px-2 py-1 flex items-center justify-between border-b border-slate-800">
+                    <span>Live Flood Reports & Hotspots</span>
+                    <span className="text-amber-400">{availableLocations.length} active</span>
+                  </div>
+
+                  {availableLocations.map((loc, idx) => (
+                    <button
+                      key={`${loc.street_name}-${idx}`}
+                      onClick={() => {
+                        setReportedFloodLocation(loc);
+                        setIsLocationSelectorOpen(false);
+                        addToast(`Alert location changed to ${loc.street_name}`, 'info');
+                        playDeviceAlertTone('chime');
+                      }}
+                      className={`w-full text-left p-2 rounded-lg text-xs transition-all flex items-start gap-2 ${
+                        activeLoc.street_name === loc.street_name
+                          ? 'bg-rose-900/60 text-white border border-rose-500'
+                          : 'hover:bg-slate-800 text-slate-200'
+                      }`}
+                    >
+                      {loc.source === 'citizen_report' ? (
+                        <Camera className="w-3.5 h-3.5 text-amber-400 flex-shrink-0 mt-0.5" />
+                      ) : (
+                        <Activity className="w-3.5 h-3.5 text-teal-400 flex-shrink-0 mt-0.5" />
+                      )}
+                      <div className="flex-1 min-w-0">
+                        <div className="font-extrabold truncate text-white">{loc.street_name}</div>
+                        <div className="text-[10px] text-slate-400 truncate">{loc.ward_name} ({loc.city})</div>
+                        <div className="text-[10px] font-bold text-amber-300 mt-0.5">
+                          {loc.water_depth || loc.report_type} • {loc.timestamp}
+                        </div>
+                      </div>
+                    </button>
+                  ))}
+
+                  {/* Operational Zone Choke Points (Check Location) */}
+                  <div className="text-[10px] font-bold text-teal-400 uppercase tracking-wider px-2 pt-2.5 pb-1 border-t border-slate-800 flex items-center justify-between">
+                    <span>Check Operational Zone Places ({activeCity === 'All Cities' ? 'Bengaluru' : activeCity})</span>
+                    <Crosshair className="w-3 h-3 text-teal-400" />
+                  </div>
+
+                  {getPlacesForZone(activeCity === 'All Cities' ? 'Bengaluru' : activeCity).map((place) => (
+                    <button
+                      key={`zone-place-${place.id}`}
+                      onClick={() => {
+                        handleCheckLiveLocation(place.name);
+                        setIsLocationSelectorOpen(false);
+                      }}
+                      className="w-full text-left p-2 rounded-lg text-xs hover:bg-slate-800 text-slate-200 transition-all flex items-start gap-2"
+                    >
+                      <MapPin className="w-3.5 h-3.5 text-rose-400 flex-shrink-0 mt-0.5" />
+                      <div className="flex-1 min-w-0">
+                        <div className="font-extrabold truncate text-white">{place.name}</div>
+                        <div className="text-[10px] text-slate-400 truncate">{place.ward_name} ({place.city})</div>
+                        <div className="text-[10px] font-bold text-amber-300 mt-0.5 flex items-center gap-1.5">
+                          <span className="bg-rose-500/20 text-rose-300 px-1 rounded">{place.default_risk} Risk</span>
+                          <span>• Click to Check Location</span>
+                        </div>
+                      </div>
+                    </button>
+                  ))}
                 </div>
               )}
-
-              {/* Dynamic Flood Report Location Badge */}
-              <div className="relative">
-                <button
-                  onClick={() => setIsLocationSelectorOpen(!isLocationSelectorOpen)}
-                  className="inline-flex items-center gap-1.5 text-xs font-black px-2.5 py-1 rounded-md bg-amber-400 text-slate-950 hover:bg-amber-300 transition-colors shadow-xs"
-                  title="Click to change alert location based on citizen flood reports or check operational zone places"
-                >
-                  <MapPin className="w-3.5 h-3.5 text-rose-700" />
-                  <span className="truncate max-w-[200px]">
-                    {activeLoc.street_name}
-                  </span>
-                  <span className="text-[10px] bg-slate-900/20 px-1 rounded font-bold">
-                    {activeLoc.water_depth || 'Flood Report'}
-                  </span>
-                  <ChevronDown className="w-3.5 h-3.5" />
-                </button>
-
-                {/* Dropdown list of live flood reports & alerts */}
-                {isLocationSelectorOpen && (
-                  <div className="absolute top-full left-0 mt-1 w-84 bg-slate-900 border border-slate-700 rounded-xl shadow-2xl z-50 p-2 space-y-1.5 max-h-96 overflow-y-auto">
-                    <div className="text-[10px] font-bold text-slate-400 uppercase tracking-wider px-2 py-1 flex items-center justify-between border-b border-slate-800">
-                      <span>Live Flood Reports & Hotspots</span>
-                      <span className="text-amber-400">{availableLocations.length} active</span>
-                    </div>
-
-                    {availableLocations.map((loc, idx) => (
-                      <button
-                        key={`${loc.street_name}-${idx}`}
-                        onClick={() => {
-                          setReportedFloodLocation(loc);
-                          setIsLocationSelectorOpen(false);
-                          addToast(`Alert location changed to ${loc.street_name}`, 'info');
-                          playDeviceAlertTone('chime');
-                        }}
-                        className={`w-full text-left p-2 rounded-lg text-xs transition-all flex items-start gap-2 ${
-                          activeLoc.street_name === loc.street_name
-                            ? 'bg-rose-900/60 text-white border border-rose-500'
-                            : 'hover:bg-slate-800 text-slate-200'
-                        }`}
-                      >
-                        {loc.source === 'citizen_report' ? (
-                          <Camera className="w-3.5 h-3.5 text-amber-400 flex-shrink-0 mt-0.5" />
-                        ) : (
-                          <Activity className="w-3.5 h-3.5 text-teal-400 flex-shrink-0 mt-0.5" />
-                        )}
-                        <div className="flex-1 min-w-0">
-                          <div className="font-extrabold truncate text-white">{loc.street_name}</div>
-                          <div className="text-[10px] text-slate-400 truncate">{loc.ward_name} ({loc.city})</div>
-                          <div className="text-[10px] font-bold text-amber-300 mt-0.5">
-                            {loc.water_depth || loc.report_type} • {loc.timestamp}
-                          </div>
-                        </div>
-                      </button>
-                    ))}
-
-                    {/* Operational Zone Choke Points (Check Location) */}
-                    <div className="text-[10px] font-bold text-teal-400 uppercase tracking-wider px-2 pt-2.5 pb-1 border-t border-slate-800 flex items-center justify-between">
-                      <span>Check Operational Zone Places ({activeCity === 'All Cities' ? 'Bengaluru' : activeCity})</span>
-                      <Crosshair className="w-3 h-3 text-teal-400" />
-                    </div>
-
-                    {getPlacesForZone(activeCity === 'All Cities' ? 'Bengaluru' : activeCity).map((place) => (
-                      <button
-                        key={`zone-place-${place.id}`}
-                        onClick={() => {
-                          handleCheckLiveLocation(place.name);
-                          setIsLocationSelectorOpen(false);
-                        }}
-                        className="w-full text-left p-2 rounded-lg text-xs hover:bg-slate-800 text-slate-200 transition-all flex items-start gap-2"
-                      >
-                        <MapPin className="w-3.5 h-3.5 text-rose-400 flex-shrink-0 mt-0.5" />
-                        <div className="flex-1 min-w-0">
-                          <div className="font-extrabold truncate text-white">{place.name}</div>
-                          <div className="text-[10px] text-slate-400 truncate">{place.ward_name} ({place.city})</div>
-                          <div className="text-[10px] font-bold text-amber-300 mt-0.5 flex items-center gap-1.5">
-                            <span className="bg-rose-500/20 text-rose-300 px-1 rounded">{place.default_risk} Risk</span>
-                            <span>• Click to Check Location</span>
-                          </div>
-                        </div>
-                      </button>
-                    ))}
-                  </div>
-                )}
-              </div>
-
-              <span className="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-400/30">
-                <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-ping" />
-                Armed: {user.phone || '+91 98765 43210'}{user.house_no ? ` • ${user.house_no}` : ''}{user.ward_no ? ` (${user.ward_no})` : ''}{user.district ? ` • ${user.district}` : ''}{user.pincode ? ` [PIN: ${user.pincode}]` : ''}
-              </span>
             </div>
           </div>
 
-          {/* Action buttons on this device */}
-          <div className="flex items-center gap-2 flex-shrink-0">
-            {/* Lively Location Check Button */}
+          {/* Right: Window Controls (Open/Close Alert Message, Details, Close Alert ✕) - ALWAYS VISIBLE, NEVER CUT OFF */}
+          <div className="flex items-center gap-2 flex-shrink-0 ml-auto">
+            {/* TOGGLE OPEN / CLOSE ALERT MESSAGE BUTTON */}
             <button
-              onClick={() => handleCheckLiveLocation()}
-              disabled={isCheckingLocation}
-              className="flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-black bg-gradient-to-r from-teal-400 to-emerald-400 hover:from-teal-300 hover:to-emerald-300 text-slate-950 shadow-md hover:shadow-lg transition-all active:scale-95 cursor-pointer disabled:opacity-50"
-              title="Check your lively GPS coordinates against flood hotspots & sound alert"
+              onClick={() => setIsMinimized(!isMinimized)}
+              className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-black bg-white/15 hover:bg-white/25 text-white border border-white/30 shadow-xs transition-all cursor-pointer hover:scale-102"
+              title={isMinimized ? 'Open full alert message and detour instructions' : 'Close alert message details'}
             >
-              {isCheckingLocation ? (
+              {isMinimized ? (
                 <>
-                  <Loader2 className="w-3.5 h-3.5 animate-spin text-slate-950" />
-                  <span>Checking GPS...</span>
+                  <ChevronDown className="w-3.5 h-3.5 text-amber-300" />
+                  <span>Open Alert Message ▾</span>
                 </>
               ) : (
                 <>
-                  <Crosshair className="w-3.5 h-3.5 text-slate-950" />
-                  <span>📍 Check Live Location</span>
+                  <ChevronUp className="w-3.5 h-3.5 text-rose-300" />
+                  <span>Close Alert Message ▴</span>
                 </>
               )}
-            </button>
-
-            {/* Out-of-Location Geofence Tester */}
-            <button
-              onClick={() => simulateOutOfZoneLocation()}
-              className="hidden lg:flex items-center gap-1.5 px-2.5 py-1.5 rounded-md text-xs font-bold bg-rose-500/30 hover:bg-rose-500/50 text-rose-200 border border-rose-400/40 transition-all cursor-pointer"
-              title="Test: Simulates live GPS outside operational zone (Delhi / 1,700 km out) to verify alert and automatic redirection to login"
-            >
-              <AlertOctagon className="w-3.5 h-3.5 text-rose-400" />
-              <span>Simulate Out-of-Location → Login</span>
-            </button>
-
-            <button
-              onClick={handlePlaySiren}
-              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-black shadow-md transition-all active:scale-95 ${
-                isSounding
-                  ? 'bg-rose-500 text-white animate-pulse border border-white'
-                  : 'bg-amber-400 hover:bg-amber-300 text-slate-950'
-              }`}
-              title="Test audible siren alarm on this device (No vibration)"
-            >
-              {isSounding ? (
-                <>
-                  <VolumeX className="w-3.5 h-3.5" />
-                  <span>Silence Sound ✕</span>
-                </>
-              ) : (
-                <>
-                  <Volume2 className="w-3.5 h-3.5 text-slate-950" />
-                  <span>Sound Alarm 🔊</span>
-                </>
-              )}
-            </button>
-
-            {/* SMS Message Alert Button */}
-            <button
-              onClick={handleSendSmsAlert}
-              disabled={isGlobalDispatchingSms}
-              className="flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-black bg-gradient-to-r from-sky-500 to-blue-600 hover:from-sky-400 hover:to-blue-500 text-white shadow-md hover:shadow-lg transition-all active:scale-95 cursor-pointer disabled:opacity-50"
-              title={`Send emergency flood alert message via SMS to subscriber phone (${user.phone || '+91 94480 55501'})`}
-            >
-              {isGlobalDispatchingSms ? (
-                <>
-                  <Loader2 className="w-3.5 h-3.5 animate-spin text-white" />
-                  <span>Sending SMS...</span>
-                </>
-              ) : (
-                <>
-                  <Smartphone className="w-3.5 h-3.5 text-white" />
-                  <span>Send SMS to {user.phone || '+91 94480 55501'} 📱</span>
-                </>
-              )}
-            </button>
-
-            <button
-              onClick={handleSendNotification}
-              disabled={isDispatching}
-              className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-md text-xs font-bold bg-white/20 hover:bg-white/30 text-white border border-white/30 shadow-xs transition-transform active:scale-95"
-              title="Dispatch emergency alert directly to this subscriber device"
-            >
-              <BellRing className="w-3.5 h-3.5 text-amber-300" />
-              <span className="hidden sm:inline">Push Alert</span>
-            </button>
-
-            <button
-              onClick={() => setAuthModalOpen(true)}
-              className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-md text-xs font-bold bg-rose-800/70 hover:bg-rose-800 text-rose-100 border border-rose-500/40 shadow-xs transition-colors"
-              title="Edit alert subscription profile & phone number"
-            >
-              <UserCheck className="w-3.5 h-3.5 text-emerald-300" />
-              <span className="hidden md:inline">Alert Settings</span>
             </button>
 
             <button
               onClick={() => onNavigate('alerts')}
-              className="flex items-center gap-1 px-2.5 py-1.5 rounded-md text-xs font-bold bg-amber-400 hover:bg-amber-300 text-slate-950 shadow-xs transition-colors"
+              className="flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-bold bg-amber-400 hover:bg-amber-300 text-slate-950 shadow-xs transition-colors cursor-pointer"
               title="View all municipal flood risk advisories"
             >
-              <span className="hidden sm:inline">Details</span>
+              <span>Details</span>
               <ArrowRight className="w-3.5 h-3.5" />
             </button>
 
-            {/* Close Alert Message Button */}
+            {/* CLOSE BUTTON - PROMINENT, NEVER CUT OFF */}
             <button
               onClick={() => setIsAlertClosed(true)}
-              className="flex items-center gap-1 px-2.5 py-1.5 rounded-md text-xs font-bold bg-white/10 hover:bg-white/20 text-white border border-white/20 transition-colors cursor-pointer"
-              title="Close alert message (can be reopened anytime)"
+              className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-black bg-rose-600 hover:bg-rose-500 text-white shadow-md border border-rose-300/40 transition-all cursor-pointer hover:scale-105 active:scale-95"
+              title="Close this alert message (can be reopened anytime)"
             >
+              <X className="w-4 h-4" />
               <span>Close Alert ✕</span>
-            </button>
-
-            <button
-              onClick={() => setIsMinimized(!isMinimized)}
-              className="p-1 rounded-md text-rose-200 hover:text-white hover:bg-white/10 transition-colors"
-              title={isMinimized ? 'Expand full alert message' : 'Minimize alert banner'}
-            >
-              {isMinimized ? <ChevronDown className="w-4 h-4" /> : <ChevronUp className="w-4 h-4" />}
             </button>
           </div>
         </div>
 
-        {/* Expanded Advisory Details - Dynamically Reflects the Flood Report Location & Lively Location */}
-        {!isMinimized && (
-          <div className="mt-2.5 pt-2 border-t border-rose-700/60 grid grid-cols-1 md:grid-cols-3 gap-2.5 text-xs">
-            <div className="bg-black/35 p-2.5 rounded-lg border border-white/10 space-y-1">
-              <span className="text-[10px] font-bold text-amber-300 uppercase tracking-wide flex items-center gap-1">
-                <ShieldAlert className="w-3 h-3 text-amber-400" />
-                Active Flood Alert for {user.name} ({activeLoc.street_name}):
+        {/* ROW 2: GPS Tracking Telemetry & Subscriber Armed Details */}
+        <div className="flex items-center justify-between gap-2.5 flex-wrap bg-black/25 px-3 py-2 rounded-xl border border-white/10 text-xs">
+          <div className="flex items-center gap-2 flex-wrap">
+            {/* Live Tracking Status & Toggle */}
+            <button
+              type="button"
+              onClick={toggleLiveTracking}
+              className={`inline-flex items-center gap-1.5 text-xs font-bold px-2.5 py-1 rounded-md border transition-all shadow-xs cursor-pointer ${
+                isLiveTrackingActive
+                  ? 'bg-teal-950/80 border-teal-400/50 text-teal-200 hover:bg-teal-900'
+                  : 'bg-slate-900/80 border-slate-700 text-slate-300 hover:bg-slate-850'
+              }`}
+              title={isLiveTrackingActive ? "Real-time GPS tracking active. Click to pause." : "Tracking paused. Click to resume."}
+            >
+              <span className={`w-2 h-2 rounded-full ${isLiveTrackingActive ? 'bg-teal-400 animate-ping' : 'bg-slate-500'}`} />
+              <Navigation className="w-3.5 h-3.5 text-teal-300" />
+              <span>{isLiveTrackingActive ? 'Tracking: ON' : 'Tracking: PAUSED'}</span>
+              {liveLocation && (
+                <span className="text-[10px] bg-teal-400/20 text-teal-200 px-1 rounded font-bold">
+                  {liveLocation.nearestPlaceName.split(' ')[0]} ({liveLocation.distanceKm} km)
+                </span>
+              )}
+            </button>
+
+            {/* Armed Device Badge */}
+            <span className="inline-flex items-center gap-1.5 text-[11px] font-bold px-3 py-1 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-400/30">
+              <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-ping" />
+              Armed: <strong className="text-white font-mono">{user.phone || '+91 94480 55501'}</strong>{user.house_no ? ` • ${user.house_no}` : ''}{user.ward_no ? ` (${user.ward_no})` : ''}{user.district ? ` • ${user.district}` : ''}{user.pincode ? ` [PIN: ${user.pincode}]` : ''}
+            </span>
+          </div>
+
+          {/* Automatic Proximity Danger Badge */}
+          {liveLocation?.proximityAlertTriggered && (
+            <div className="inline-flex items-center gap-1.5 text-xs font-black px-2.5 py-1 rounded-md bg-rose-600 text-white animate-pulse border border-white/50 shadow-md">
+              <AlertTriangle className="w-3.5 h-3.5 text-amber-300" />
+              <span>HAZARD ALERT: {liveLocation.distanceKm} KM TO FLOOD ZONE!</span>
+            </div>
+          )}
+        </div>
+
+        {/* ROW 3: Clean Actions Toolbar - Arranged into balanced groups that wrap naturally without overflow */}
+        <div className="flex flex-wrap items-center gap-2 pt-1 border-t border-rose-800/40">
+          {/* Lively Location Check Button */}
+          <button
+            onClick={() => handleCheckLiveLocation()}
+            disabled={isCheckingLocation}
+            className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-black bg-gradient-to-r from-teal-400 to-emerald-400 hover:from-teal-300 hover:to-emerald-300 text-slate-950 shadow-md transition-all active:scale-95 cursor-pointer disabled:opacity-50"
+            title="Check your live GPS coordinates against flood hotspots & sound alert"
+          >
+            {isCheckingLocation ? (
+              <>
+                <Loader2 className="w-3.5 h-3.5 animate-spin text-slate-950" />
+                <span>Checking GPS...</span>
+              </>
+            ) : (
+              <>
+                <Crosshair className="w-3.5 h-3.5 text-slate-950" />
+                <span>📍 Check Live Location</span>
+              </>
+            )}
+          </button>
+
+          {/* SMS Message Alert Button */}
+          <button
+            onClick={handleSendSmsAlert}
+            disabled={isGlobalDispatchingSms}
+            className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-black bg-gradient-to-r from-sky-500 to-blue-600 hover:from-sky-400 hover:to-blue-500 text-white shadow-md hover:shadow-lg transition-all active:scale-95 cursor-pointer disabled:opacity-50"
+            title={`Send emergency flood alert message via SMS to subscriber phone (${user.phone || '+91 94480 55501'})`}
+          >
+            {isGlobalDispatchingSms ? (
+              <>
+                <Loader2 className="w-3.5 h-3.5 animate-spin text-white" />
+                <span>Sending SMS...</span>
+              </>
+            ) : (
+              <>
+                <Smartphone className="w-3.5 h-3.5 text-white" />
+                <span>Send SMS to {user.phone || '+91 94480 55501'} 📱</span>
+              </>
+            )}
+          </button>
+
+          {/* Sound Alarm Toggle Button */}
+          <button
+            onClick={handlePlaySiren}
+            className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-black shadow-md transition-all active:scale-95 cursor-pointer ${
+              isSounding
+                ? 'bg-rose-500 text-white animate-pulse border border-white'
+                : 'bg-amber-400 hover:bg-amber-300 text-slate-950'
+            }`}
+            title="Play audible emergency siren alarm on this device (No vibration)"
+          >
+            {isSounding ? (
+              <>
+                <VolumeX className="w-3.5 h-3.5" />
+                <span>Silence Sound ✕</span>
+              </>
+            ) : (
+              <>
+                <Volume2 className="w-3.5 h-3.5 text-slate-950" />
+                <span>Sound Alarm 🔊</span>
+              </>
+            )}
+          </button>
+
+          {/* Native OS Push Alert Button */}
+          <button
+            onClick={handleSendNotification}
+            disabled={isDispatching}
+            className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-bold bg-white/20 hover:bg-white/30 text-white border border-white/30 shadow-xs transition-transform active:scale-95 cursor-pointer"
+            title="Dispatch emergency alert directly to this subscriber device"
+          >
+            <BellRing className="w-3.5 h-3.5 text-amber-300" />
+            <span>Push Alert</span>
+          </button>
+
+          {/* Alert Profile Settings Button */}
+          <button
+            onClick={() => setAuthModalOpen(true)}
+            className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-bold bg-rose-800/70 hover:bg-rose-800 text-rose-100 border border-rose-500/40 shadow-xs transition-colors cursor-pointer"
+            title="Edit alert subscription profile & phone number"
+          >
+            <UserCheck className="w-3.5 h-3.5 text-emerald-300" />
+            <span>Alert Settings</span>
+          </button>
+
+          {/* Out-of-Location Geofence Tester */}
+          <button
+            onClick={() => simulateOutOfZoneLocation()}
+            className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-bold bg-rose-500/30 hover:bg-rose-500/50 text-rose-200 border border-rose-400/40 transition-all cursor-pointer"
+            title="Test: Simulates live GPS outside operational zone (Delhi / 1,700 km out) to verify alert and automatic redirection to login"
+          >
+            <AlertOctagon className="w-3.5 h-3.5 text-rose-400" />
+            <span>Simulate Out-of-Location → Login</span>
+          </button>
+        </div>
+
+        {/* ROW 4: Expanded Advisory Details - Dynamically Reflects the Flood Report Location & Lively Location */}
+        {!isMinimized ? (
+          <div className="mt-2 pt-2 border-t border-rose-700/60 space-y-2">
+            <div className="flex items-center justify-between text-xs text-rose-200">
+              <span className="font-extrabold uppercase tracking-wide flex items-center gap-1.5">
+                <ShieldAlert className="w-3.5 h-3.5 text-amber-400" />
+                Active Flood Advisory & Evacuation Detours:
               </span>
-              <p className="text-white font-medium leading-snug">
-                🚨 <strong>{activeLoc.source === 'citizen_report' ? 'VERIFIED CITIZEN REPORT' : activeLoc.source === 'live_location' ? 'LIVE CHECKED LOCATION' : 'EOC TELEMETRY NOWCAST'}:</strong> {activeLoc.message}
-              </p>
+              <button
+                onClick={() => setIsMinimized(true)}
+                className="text-[11px] font-bold text-amber-300 hover:text-white underline cursor-pointer flex items-center gap-1"
+                title="Close alert message cards"
+              >
+                <span>Close Alert Message ▴</span>
+              </button>
             </div>
 
-            <div className="bg-teal-950/45 p-2.5 rounded-lg border border-teal-500/30 space-y-1">
-              <span className="text-[10px] font-bold text-teal-300 uppercase tracking-wide flex items-center justify-between">
-                <span className="flex items-center gap-1">
-                  <Navigation className="w-3 h-3 text-teal-400" />
-                  Live GPS Tracking & Proximity Engine:
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-2.5 text-xs">
+              <div className="bg-black/35 p-2.5 rounded-lg border border-white/10 space-y-1">
+                <span className="text-[10px] font-bold text-amber-300 uppercase tracking-wide flex items-center gap-1">
+                  <ShieldAlert className="w-3 h-3 text-amber-400" />
+                  Active Flood Alert for {user.name} ({activeLoc.street_name}):
                 </span>
-                <span className="text-[10px] text-amber-300 font-bold bg-amber-400/20 px-1.5 py-0.2 rounded">
-                  {isLiveTrackingActive ? '🟢 Live Watch Active' : '⏸️ Tracking Paused'}
-                </span>
-              </span>
-              <p className="text-teal-100 font-medium leading-snug">
-                {liveLocation ? (
-                  <>
-                    Nearest Hazard: <strong>{liveLocation.nearestPlaceName}</strong> ({liveLocation.distanceKm} km away) in {liveLocation.city}. Hazard Rating: <span className="text-amber-300 font-bold">{liveLocation.riskLevel} Flood Risk</span>. Auto-Alert Trigger Zone: <strong>≤ {proximityThresholdKm} km</strong>. Tracked: {liveLocation.checkedAt}.
-                  </>
-                ) : (
-                  <>Continuous GPS tracking is actively monitoring coordinates. Move closer to any underpass to trigger instant proximity warnings.</>
-                )}
-              </p>
-            </div>
+                <p className="text-white font-medium leading-snug">
+                  🚨 <strong>{activeLoc.source === 'citizen_report' ? 'VERIFIED CITIZEN REPORT' : activeLoc.source === 'live_location' ? 'LIVE CHECKED LOCATION' : 'EOC TELEMETRY NOWCAST'}:</strong> {activeLoc.message}
+                </p>
+              </div>
 
-            <div className="bg-emerald-950/40 p-2.5 rounded-lg border border-emerald-500/30 space-y-1">
-              <span className="text-[10px] font-bold text-emerald-300 uppercase tracking-wide flex items-center gap-1">
-                <MapPin className="w-3 h-3 text-emerald-400" />
-                Recommended Commuter Action & Detour:
-              </span>
-              <p className="text-emerald-100 font-medium leading-snug">
-                {activeLoc.recommendation}
-              </p>
+              <div className="bg-teal-950/45 p-2.5 rounded-lg border border-teal-500/30 space-y-1">
+                <span className="text-[10px] font-bold text-teal-300 uppercase tracking-wide flex items-center justify-between">
+                  <span className="flex items-center gap-1">
+                    <Navigation className="w-3 h-3 text-teal-400" />
+                    Live GPS Tracking & Proximity Engine:
+                  </span>
+                  <span className="text-[10px] text-amber-300 font-bold bg-amber-400/20 px-1.5 py-0.2 rounded">
+                    {isLiveTrackingActive ? '🟢 Live Watch Active' : '⏸️ Tracking Paused'}
+                  </span>
+                </span>
+                <p className="text-teal-100 font-medium leading-snug">
+                  {liveLocation ? (
+                    <>
+                      Nearest Hazard: <strong>{liveLocation.nearestPlaceName}</strong> ({liveLocation.distanceKm} km away) in {liveLocation.city}. Hazard Rating: <span className="text-amber-300 font-bold">{liveLocation.riskLevel} Flood Risk</span>. Auto-Alert Trigger Zone: <strong>≤ {proximityThresholdKm} km</strong>. Tracked: {liveLocation.checkedAt}.
+                    </>
+                  ) : (
+                    <>Continuous GPS tracking is actively monitoring coordinates. Move closer to any underpass to trigger instant proximity warnings.</>
+                  )}
+                </p>
+              </div>
+
+              <div className="bg-emerald-950/40 p-2.5 rounded-lg border border-emerald-500/30 space-y-1">
+                <span className="text-[10px] font-bold text-emerald-300 uppercase tracking-wide flex items-center gap-1">
+                  <MapPin className="w-3 h-3 text-emerald-400" />
+                  Recommended Commuter Action & Detour:
+                </span>
+                <p className="text-emerald-100 font-medium leading-snug">
+                  {activeLoc.recommendation}
+                </p>
+              </div>
             </div>
+          </div>
+        ) : (
+          <div className="mt-1 pt-1.5 border-t border-rose-800/40 flex items-center justify-between bg-black/20 px-3 py-1.5 rounded-lg border border-white/10 text-xs">
+            <span className="text-rose-200/90 text-[11px] flex items-center gap-1.5">
+              <ShieldAlert className="w-3.5 h-3.5 text-amber-300" />
+              Flood advisory details collapsed. Click <strong>"Open Alert Message"</strong> to inspect detour routes and sensor telemetry.
+            </span>
+            <button
+              onClick={() => setIsMinimized(false)}
+              className="px-2.5 py-1 rounded-md bg-amber-400 hover:bg-amber-300 text-slate-950 font-black text-xs cursor-pointer flex items-center gap-1 shadow-xs transition-colors"
+            >
+              <span>Open Alert Message ▾</span>
+            </button>
           </div>
         )}
       </div>
