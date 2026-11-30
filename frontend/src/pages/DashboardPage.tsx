@@ -43,7 +43,7 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
   onNavigate,
   onOpenDrainageModal,
 }) => {
-  const { activeCity, refreshTrigger, addToast, portal, user } = useApp();
+  const { activeCity, refreshTrigger, addToast, portal, user, dispatchSmsAlertToUserPhone, isDispatchingSms: isGlobalDispatchingSms } = useApp();
   const [stats, setStats] = useState<DashboardStats | null>(null);
   const [emergencyAlert, setEmergencyAlert] = useState<any>(null);
   const [loading, setLoading] = useState(true);
@@ -60,46 +60,17 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
   } | null>(null);
 
   const handleSendSmsAlert = async () => {
-    setIsDispatchingSms(true);
     const phone = user?.phone || '+91 94480 55501';
     const locName = emergencyAlert?.street_name || 'Majestic KSR Railway Underpass';
     const alertMsg = emergencyAlert?.message || 'Critical water accumulation detected. Use alternate flyover.';
     const severity = emergencyAlert?.severity || 'HIGH';
 
-    try {
-      const res = await api.sendSmsAlert({
-        phone,
-        name: user?.name || 'Citizen Resident',
-        location: locName,
-        message: alertMsg,
-        severity
-      });
-
-      setSmsModalData({
-        phone: res.phone,
-        recipient: res.recipient,
-        location: res.location,
-        sms_body: res.sms_body,
-        delivery_timestamp: res.delivery_timestamp,
-        gateway: res.gateway
-      });
-
-      addToast(`📱 Emergency SMS Alert dispatched to ${phone}!`, 'success');
-    } catch (err: any) {
-      console.warn('SMS dispatch error, fallback:', err);
-      const fallbackBody = `🚨 JALDRISHTI EMERGENCY FLOOD ALERT: ${severity.toUpperCase()} flood hazard at ${locName}. ${alertMsg} Helpline: 1533 / 1077. Govt of Karnataka NDMA.`;
-      setSmsModalData({
-        phone,
-        recipient: user?.name || 'Citizen Resident',
-        location: locName,
-        sms_body: fallbackBody,
-        delivery_timestamp: new Date().toLocaleTimeString(),
-        gateway: 'National Disaster Cell Broadcast & Telecom SMS Gateway'
-      });
-      addToast(`📱 Emergency SMS Alert sent to ${phone}!`, 'success');
-    } finally {
-      setIsDispatchingSms(false);
-    }
+    await dispatchSmsAlertToUserPhone({
+      phone,
+      location: locName,
+      message: alertMsg,
+      severity
+    });
   };
 
   useEffect(() => {
@@ -238,19 +209,19 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
               {/* SMS Alert Message Button */}
               <button
                 onClick={handleSendSmsAlert}
-                disabled={isDispatchingSms}
+                disabled={isGlobalDispatchingSms}
                 className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-black bg-gradient-to-r from-sky-500 to-blue-600 hover:from-sky-400 hover:to-blue-500 text-white shadow-xs transition-all active:scale-95 cursor-pointer disabled:opacity-50"
-                title="Send direct SMS Message Alert to your registered mobile phone"
+                title={`Send direct SMS Message Alert to your registered mobile phone (${user?.phone || '+91 94480 55501'})`}
               >
-                {isDispatchingSms ? (
+                {isGlobalDispatchingSms ? (
                   <>
                     <Loader2 className="w-3.5 h-3.5 animate-spin text-white" />
                     <span>Sending SMS...</span>
                   </>
                 ) : (
                   <>
-                    <MessageSquare className="w-3.5 h-3.5 text-white" />
-                    <span>Send SMS Alert 📱</span>
+                    <Smartphone className="w-3.5 h-3.5 text-white" />
+                    <span>Send SMS Alert to {user?.phone || '+91 94480 55501'} 📱</span>
                   </>
                 )}
               </button>

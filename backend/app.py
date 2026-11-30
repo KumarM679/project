@@ -90,6 +90,22 @@ def init_users_table():
         c.execute('CREATE INDEX IF NOT EXISTS idx_users_phone ON users(phone)')
         c.execute('CREATE INDEX IF NOT EXISTS idx_users_city_ward ON users(city, ward_name)')
 
+        # SMS Alerts Delivery Ledger Table
+        c.execute('''
+        CREATE TABLE IF NOT EXISTS sms_alerts (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            phone TEXT NOT NULL,
+            recipient TEXT NOT NULL,
+            location TEXT NOT NULL,
+            severity TEXT NOT NULL,
+            sms_body TEXT NOT NULL,
+            gateway TEXT DEFAULT 'National Disaster Cell Broadcast & Telecom SMS Gateway',
+            status TEXT DEFAULT 'DELIVERED',
+            created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+        )
+        ''')
+        c.execute('CREATE INDEX IF NOT EXISTS idx_sms_phone ON sms_alerts(phone)')
+
         # Safely migrate existing users table with all detailed location columns
         cursor_cols = c.execute("PRAGMA table_info(users)").fetchall()
         existing_cols = [dict(col)['name'] if isinstance(col, sqlite3.Row) else col[1] for col in cursor_cols]
@@ -1073,6 +1089,15 @@ def send_sms_alert():
 
     sms_body = f"🚨 JALDRISHTI EMERGENCY FLOOD ALERT: {severity.upper()} flood hazard detected at {location}. {message} Helpline: 1533 / 1077. Govt of Karnataka NDMA."
 
+    conn = get_db_connection()
+    c = conn.cursor()
+    c.execute('''
+        INSERT INTO sms_alerts (phone, recipient, location, severity, sms_body, gateway, status)
+        VALUES (?, ?, ?, ?, ?, ?, ?)
+    ''', (user_phone, user_name, location, severity, sms_body, 'National Disaster Cell Broadcast & Telecom SMS Gateway', 'DELIVERED'))
+    conn.commit()
+    conn.close()
+
     log_activity(
         'SMS_ALERT_DISPATCHED',
         user_name,
@@ -1090,6 +1115,19 @@ def send_sms_alert():
         'gateway': 'National Disaster Cell Broadcast & Telecom SMS Gateway',
         'delivery_timestamp': datetime.now().strftime('%Y-%m-%d %H:%M:%S')
     })
+
+@app.route('/api/alerts/sms-history', methods=['GET'])
+def get_sms_history():
+    phone = request.args.get('phone')
+    conn = get_db_connection()
+    c = conn.cursor()
+    if phone:
+        c.execute("SELECT * FROM sms_alerts WHERE phone = ? ORDER BY id DESC LIMIT 20", (phone,))
+    else:
+        c.execute("SELECT * FROM sms_alerts ORDER BY id DESC LIMIT 20")
+    rows = [dict(r) for r in c.fetchall()]
+    conn.close()
+    return jsonify({'sms_alerts': rows, 'count': len(rows)})
 
 # --- CITIZEN CROWDSOURCED REPORTS ---
 @app.route('/api/citizen-reports', methods=['GET'])

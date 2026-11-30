@@ -10,7 +10,8 @@ import {
   Users,
   ShieldAlert,
   LogOut,
-  Server
+  Server,
+  Smartphone
 } from 'lucide-react';
 
 interface NavbarProps {
@@ -22,7 +23,20 @@ export const Navbar: React.FC<NavbarProps> = ({
   currentTab,
   onOpenDrainageModal,
 }) => {
-  const { activeCity, scenario, setScenario, triggerRefresh, addToast, portal, setPortal, user, setAuthModalOpen, logoutUserSession } = useApp();
+  const {
+    activeCity,
+    scenario,
+    setScenario,
+    triggerRefresh,
+    addToast,
+    portal,
+    setPortal,
+    user,
+    setAuthModalOpen,
+    logoutUserSession,
+    dispatchSmsAlertToUserPhone,
+    isDispatchingSms
+  } = useApp();
   const [isApplyingScenario, setIsApplyingScenario] = useState(false);
   const [isEvaluatingAlerts, setIsEvaluatingAlerts] = useState(false);
   const [isBackendModalOpen, setIsBackendModalOpen] = useState(false);
@@ -186,6 +200,17 @@ export const Navbar: React.FC<NavbarProps> = ({
             >
               <Layers className="w-3.5 h-3.5 text-teal-400" />
               <span>+ Update Drain</span>
+            </button>
+
+            {/* Direct SMS Alert to User Phone */}
+            <button
+              onClick={() => dispatchSmsAlertToUserPhone()}
+              disabled={isDispatchingSms}
+              className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-bold bg-sky-600 hover:bg-sky-500 text-white shadow-xs transition-colors cursor-pointer"
+              title={`Dispatch instant SMS Message Alert to your phone (${user.phone || '+91 94480 55501'})`}
+            >
+              <Smartphone className="w-3.5 h-3.5 text-white" />
+              <span className="hidden sm:inline">SMS to Phone</span>
             </button>
 
             {/* User Account & Alert Subscription Pill */}

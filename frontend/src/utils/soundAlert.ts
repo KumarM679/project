@@ -111,7 +111,7 @@ export const stopDeviceAlertTone = () => {
  * Generates true audible sound through Web Audio API and HTML5 Audio fallback.
  * Strictly avoids device vibration.
  */
-export const playDeviceAlertTone = (type: 'emergency' | 'warning' | 'chime' = 'emergency'): boolean => {
+export const playDeviceAlertTone = (type: 'emergency' | 'warning' | 'chime' | 'sms_chime' = 'emergency'): boolean => {
   // Never play audio if global audio muting is active (e.g. login page)
   if (isAudioMutedGlobal) {
     return false;
@@ -159,7 +159,35 @@ export const playDeviceAlertTone = (type: 'emergency' | 'warning' | 'chime' = 'e
 
     const now = ctx.currentTime;
 
-    if (type === 'emergency') {
+    if (type === 'sms_chime') {
+      // Authentic mobile SMS notification double-chime (D6 -> A6)
+      const masterGain = ctx.createGain();
+      masterGain.gain.setValueAtTime(0.85, now);
+      masterGain.connect(compressor);
+      activeGainNodes.push(masterGain);
+
+      // Bell chime tone 1 (D6 - 1174.66 Hz)
+      const osc1 = ctx.createOscillator();
+      osc1.type = 'sine';
+      osc1.frequency.setValueAtTime(1174.66, now);
+      osc1.connect(masterGain);
+      osc1.start(now);
+      osc1.stop(now + 0.18);
+
+      // Bell chime tone 2 (A6 - 1760.00 Hz)
+      const osc2 = ctx.createOscillator();
+      osc2.type = 'sine';
+      osc2.frequency.setValueAtTime(1760.00, now + 0.12);
+      osc2.connect(masterGain);
+      osc2.start(now + 0.12);
+      osc2.stop(now + 0.45);
+
+      masterGain.gain.setValueAtTime(0.85, now + 0.15);
+      masterGain.gain.exponentialRampToValueAtTime(0.001, now + 0.55);
+
+      activeOscillators.push(osc1, osc2);
+      return true;
+    } else if (type === 'emergency') {
       const duration = 4.2;
 
       // Master Gain set to maximum loudness (1.0)

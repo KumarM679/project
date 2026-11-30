@@ -453,10 +453,44 @@ export function getMockResponse<T>(url: string, options?: RequestInit): T | null
   }
 
   if (url.includes('/api/alerts/send-sms')) {
+    let postData: any = {};
+    try {
+      postData = options?.body ? JSON.parse(options.body as string) : {};
+    } catch {}
+    const phone = postData.phone || '+91 94480 55501';
+    const name = postData.name || 'Resident';
+    const loc = postData.location || 'Monitored Critical Corridor';
+    const msg = postData.message || 'Severe waterlogging & drain surcharge detected. Avoid low-lying underpass.';
+    const sev = (postData.severity || 'CRITICAL').toUpperCase();
+    const sms_body = `🚨 JALDRISHTI EMERGENCY FLOOD ALERT: ${sev} flood hazard detected at ${loc}. ${msg} Helpline: 1533 / 1077. Govt of Karnataka NDMA.`;
     return {
+      success: true,
       status: 'DELIVERED',
-      message: 'Direct Emergency SMS alert dispatched successfully.',
-      timestamp: new Date().toISOString()
+      phone,
+      recipient: name,
+      location: loc,
+      sms_body,
+      gateway: 'National Disaster Cell Broadcast & Telecom SMS Gateway',
+      delivery_timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' })
+    } as unknown as T;
+  }
+
+  if (url.includes('/api/alerts/sms-history')) {
+    return {
+      sms_alerts: [
+        {
+          id: 1,
+          phone: '+91 94480 55501',
+          recipient: 'Manjunath Gowda',
+          location: 'BB Road - Shidlaghatta Circle Underpass Sump',
+          severity: 'CRITICAL',
+          sms_body: '🚨 JALDRISHTI EMERGENCY FLOOD ALERT: CRITICAL hazard at BB Road Sump. Water depth > 45cm. Helpline: 1533.',
+          gateway: 'National Disaster Cell Broadcast & Telecom SMS Gateway',
+          status: 'DELIVERED',
+          created_at: new Date().toISOString()
+        }
+      ],
+      count: 1
     } as unknown as T;
   }
 

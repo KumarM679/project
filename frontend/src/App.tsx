@@ -9,6 +9,8 @@ import { DrainageModal } from './components/DrainageModal';
 import { DeviceAlertBanner } from './components/DeviceAlertBanner';
 import { AuthModal } from './components/AuthModal';
 import { EOCTacticalPanel } from './components/EOCTacticalPanel';
+import { IncomingSmsBanner } from './components/IncomingSmsBanner';
+import { SmsTransmissionModal } from './components/SmsTransmissionModal';
 
 // Pages
 import { DashboardPage } from './pages/DashboardPage';
@@ -118,6 +120,8 @@ export const App: React.FC = () => {
           }}
         />
         <ToastContainer />
+        <IncomingSmsBanner />
+        <SmsTransmissionModal />
       </div>
     );
   }
@@ -207,6 +211,10 @@ export const App: React.FC = () => {
 
       {/* Floating Toast Notification Stack */}
       <ToastContainer />
+
+      {/* Real-time SMS Message Alert Incoming Banner & Transmission Modal */}
+      <IncomingSmsBanner />
+      <SmsTransmissionModal />
 
       {/* Drainage CRUD Modal */}
       <DrainageModal

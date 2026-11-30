@@ -26,7 +26,21 @@ import {
 import { playDeviceAlertTone, stopDeviceAlertTone, triggerDeviceNotification } from '../utils/soundAlert';
 
 export const AlertsPage: React.FC = () => {
-  const { activeCity, refreshTrigger, addToast, triggerRefresh, portal, user, setAuthModalOpen, reportedFloodLocation, setReportedFloodLocation } = useApp();
+  const {
+    activeCity,
+    refreshTrigger,
+    addToast,
+    triggerRefresh,
+    portal,
+    user,
+    setAuthModalOpen,
+    reportedFloodLocation,
+    setReportedFloodLocation,
+    dispatchSmsAlertToUserPhone,
+    isDispatchingSms,
+    setIsSmsReceiptModalOpen,
+    setSelectedSmsReceipt
+  } = useApp();
   const [alerts, setAlerts] = useState<FloodAlert[]>([]);
   const [severityFilter, setSeverityFilter] = useState('all');
   const [statusFilter, setStatusFilter] = useState('all');
@@ -103,6 +117,17 @@ export const AlertsPage: React.FC = () => {
         channel: 'SMS, Citizen Portal & Cell Broadcast'
       });
       addToast(res.message, 'success');
+
+      // Dispatch direct SMS to logged-in user's phone number as well
+      const targetAlert = alerts.find((a) => a.id === alertId);
+      if (targetAlert) {
+        dispatchSmsAlertToUserPhone({
+          location: `${targetAlert.street_name} (${targetAlert.ward_name || targetAlert.city})`,
+          message: `${targetAlert.severity === 'red' ? 'CRITICAL' : 'HIGH'} hazard. ${targetAlert.recommendation}`,
+          severity: targetAlert.severity === 'red' ? 'CRITICAL' : 'HIGH'
+        }).catch((e) => console.warn('Broadcast SMS user dispatch error:', e));
+      }
+
       // update state
       setAlerts((prev) =>
         prev.map((a) =>
@@ -135,6 +160,14 @@ export const AlertsPage: React.FC = () => {
 
       addToast(`Broadcast published to Public User Portal! Ref: ${res.alert_code}`, 'success');
       setIsCustomBroadcastOpen(false);
+
+      // Dispatch direct SMS alert to user's registered phone
+      dispatchSmsAlertToUserPhone({
+        location: `${broadcastStreet} (${broadcastWard || broadcastCity})`,
+        message: `${broadcastSeverity === 'red' ? 'CRITICAL' : 'HIGH'} hazard. ${broadcastRecommendation}`,
+        severity: broadcastSeverity === 'red' ? 'CRITICAL' : 'HIGH'
+      }).catch((e) => console.warn('Custom broadcast SMS user dispatch error:', e));
+
       // Reload alerts
       const data = await api.getAlerts({ city: activeCity, severity: severityFilter, status: statusFilter });
       setAlerts(data.alerts);
@@ -166,6 +199,18 @@ export const AlertsPage: React.FC = () => {
         </div>
 
         <div className="flex items-center gap-2.5 flex-wrap">
+          <button
+            onClick={() => {
+              dispatchSmsAlertToUserPhone();
+            }}
+            disabled={isDispatchingSms}
+            className="flex items-center gap-2 px-3.5 py-2 rounded-lg text-xs font-bold bg-sky-600 hover:bg-sky-500 text-white transition-colors shadow-md cursor-pointer"
+            title={`Test dispatching emergency SMS message to your phone (${user.phone || '+91 94480 55501'})`}
+          >
+            <Smartphone className="w-4 h-4 text-white" />
+            <span>Alert Phone Number ({user.phone || '+91 94480 55501'})</span>
+          </button>
+
           <button
             onClick={() => setIsCustomBroadcastOpen(true)}
             className="flex items-center gap-2 px-3.5 py-2 rounded-lg text-xs font-bold bg-teal-600 hover:bg-teal-500 text-white transition-colors shadow-md"
@@ -458,6 +503,23 @@ export const AlertsPage: React.FC = () => {
                       <span>Citizen SMS Preview</span>
                     </button>
 
+                    {/* Direct SMS Alert to User Phone */}
+                    <button
+                      onClick={() => {
+                        dispatchSmsAlertToUserPhone({
+                          location: `${alert.street_name} (${alert.ward_name || alert.city})`,
+                          message: `${alert.severity === 'red' ? 'CRITICAL' : 'HIGH'} flood risk. ${alert.recommendation}`,
+                          severity: alert.severity === 'red' ? 'CRITICAL' : 'HIGH'
+                        });
+                      }}
+                      disabled={isDispatchingSms}
+                      className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold bg-sky-600 hover:bg-sky-500 text-white shadow-xs transition-colors cursor-pointer"
+                      title={`Send direct emergency SMS message alert to your phone (${user.phone || '+91 94480 55501'})`}
+                    >
+                      <Smartphone className="w-3.5 h-3.5 text-white" />
+                      <span>Send SMS to My Phone ({user.phone || '+91 94480 55501'})</span>
+                    </button>
+
                     <button
                       onClick={() => {
                         playDeviceAlertTone(alert.severity === 'red' ? 'emergency' : 'warning');
@@ -544,13 +606,27 @@ export const AlertsPage: React.FC = () => {
                 Targeted Audience: Citizens within 1.5km geofence radius of {previewAlert.street_name}.
               </div>
 
-              <div className="flex gap-2">
+              <div className="flex gap-2 flex-wrap">
+                <button
+                  onClick={() => {
+                    dispatchSmsAlertToUserPhone({
+                      location: `${previewAlert.street_name} (${previewAlert.ward_name || previewAlert.city})`,
+                      message: `${previewAlert.severity.toUpperCase()} hazard. ${previewAlert.recommendation}`,
+                      severity: previewAlert.severity
+                    });
+                    setPreviewAlert(null);
+                  }}
+                  className="flex-1 min-w-[200px] py-2 bg-sky-600 text-white text-xs font-bold rounded-lg hover:bg-sky-700 transition-colors flex items-center justify-center gap-1.5 cursor-pointer shadow-sm"
+                >
+                  <Smartphone className="w-3.5 h-3.5" />
+                  <span>Send SMS to My Phone ({user.phone || '+91 94480 55501'})</span>
+                </button>
                 <button
                   onClick={() => {
                     handleBroadcastToPublic(previewAlert.id);
                     setPreviewAlert(null);
                   }}
-                  className="flex-1 py-2 bg-rose-600 text-white text-xs font-bold rounded-lg hover:bg-rose-700 transition-colors"
+                  className="flex-1 min-w-[180px] py-2 bg-rose-600 text-white text-xs font-bold rounded-lg hover:bg-rose-700 transition-colors"
                 >
                   Confirm & Broadcast to Public
                 </button>

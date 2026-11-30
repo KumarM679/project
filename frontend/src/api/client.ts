@@ -347,4 +347,20 @@ export const api = {
       method: 'POST',
       body: JSON.stringify(params),
     }),
+
+  getSmsHistory: (phone?: string) =>
+    fetchJson<{
+      sms_alerts: Array<{
+        id: number;
+        phone: string;
+        recipient: string;
+        location: string;
+        severity: string;
+        sms_body: string;
+        gateway: string;
+        status: string;
+        created_at: string;
+      }>;
+      count: number;
+    }>(`${API_BASE}/alerts/sms-history${phone ? `?phone=${encodeURIComponent(phone)}` : ''}`),
 };
