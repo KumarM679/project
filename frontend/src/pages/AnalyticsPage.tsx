@@ -37,6 +37,7 @@ export const AnalyticsPage: React.FC = () => {
   const [locationLoading, setLocationLoading] = useState(false);
   const [isExportingPdf, setIsExportingPdf] = useState(false);
   const [isExportingExcel, setIsExportingExcel] = useState(false);
+  const [downloadFormat, setDownloadFormat] = useState<'excel' | 'pdf'>('excel');
   const [excelCityFilter, setExcelCityFilter] = useState<string>('All Cities');
 
   // Fetch macro analytics
@@ -196,122 +197,113 @@ export const AnalyticsPage: React.FC = () => {
           </p>
         </div>
 
-        {/* Action Buttons */}
+        {/* Action Buttons: Unified Format Selection (Excel or PDF) */}
         <div className="flex items-center gap-2.5 flex-wrap no-print">
-          {/* Multi-City Excel Export Group */}
-          <div className="flex items-center gap-1.5 bg-emerald-50/90 p-1 rounded-xl border border-emerald-300 shadow-xs">
-            <button
-              onClick={() => handleDownloadExcel(excelCityFilter)}
-              disabled={isExportingExcel}
-              className="flex items-center gap-2 px-3.5 py-2 rounded-lg text-xs font-black bg-gradient-to-r from-emerald-600 to-teal-700 hover:from-emerald-500 hover:to-teal-600 text-white shadow-xs transition-all active:scale-95 cursor-pointer disabled:opacity-50"
-              title={`Download hydro-informatics Excel sheet for ${excelCityFilter} (.xlsx / .csv)`}
-            >
-              <FileSpreadsheet className="w-4 h-4 text-emerald-200" />
-              <span>
-                {isExportingExcel
-                  ? 'Compiling Excel...'
-                  : `Download Excel Sheet (${excelCityFilter === 'All Cities' ? 'All 7 Cities' : excelCityFilter})`}
-              </span>
-              <Download className="w-3.5 h-3.5 text-emerald-100" />
-            </button>
+          <div className="flex items-center gap-2 bg-slate-50 p-1.5 rounded-xl border border-slate-300 shadow-xs">
+            {/* Format Selection Switcher: Excel vs PDF */}
+            <div className="flex items-center bg-white rounded-lg p-0.5 border border-slate-200 shadow-2xs">
+              <button
+                type="button"
+                onClick={() => setDownloadFormat('excel')}
+                className={`flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-black transition-all cursor-pointer ${
+                  downloadFormat === 'excel'
+                    ? 'bg-emerald-600 text-white shadow-xs'
+                    : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
+                }`}
+                title="Select Excel Spreadsheet format (.xlsx / .csv)"
+              >
+                <FileSpreadsheet className="w-3.5 h-3.5" />
+                <span>Excel (.xlsx)</span>
+              </button>
 
-            {/* City Selector Dropdown for Excel */}
-            <select
-              value={excelCityFilter}
-              onChange={(e) => setExcelCityFilter(e.target.value)}
-              className="text-xs font-bold bg-white text-emerald-950 border border-emerald-300 rounded-lg px-2.5 py-2 focus:outline-none focus:ring-2 focus:ring-emerald-500 cursor-pointer"
-              title="Filter scope of cities for the Excel spreadsheet"
+              <button
+                type="button"
+                onClick={() => setDownloadFormat('pdf')}
+                className={`flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-black transition-all cursor-pointer ${
+                  downloadFormat === 'pdf'
+                    ? 'bg-teal-600 text-white shadow-xs'
+                    : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
+                }`}
+                title="Select PDF Document format (.pdf)"
+              >
+                <FileDown className="w-3.5 h-3.5" />
+                <span>PDF (.pdf)</span>
+              </button>
+            </div>
+
+            {/* Scope / Location Selection dropdown based on chosen format */}
+            {downloadFormat === 'excel' ? (
+              <select
+                value={excelCityFilter}
+                onChange={(e) => setExcelCityFilter(e.target.value)}
+                className="text-xs font-bold bg-white text-emerald-950 border border-emerald-300 rounded-lg px-2.5 py-1.5 focus:outline-none focus:ring-2 focus:ring-emerald-500 cursor-pointer"
+                title="Select scope of cities to export in Excel spreadsheet"
+              >
+                <option value="All Cities">🌐 All 7 Cities (Master Sheet - 31 Locations)</option>
+                {OPERATIONAL_ZONES.map((zone) => (
+                  <option key={zone} value={zone}>
+                    🏙️ {zone}
+                  </option>
+                ))}
+              </select>
+            ) : (
+              <select
+                value={selectedStreetId || ''}
+                onChange={(e) => setSelectedStreetId(Number(e.target.value))}
+                className="text-xs font-bold bg-white text-teal-950 border border-teal-300 rounded-lg px-2.5 py-1.5 focus:outline-none focus:ring-2 focus:ring-teal-500 cursor-pointer max-w-[210px] truncate"
+                title="Select location for executive PDF dossier"
+              >
+                {availableStreets.map((s: any) => (
+                  <option key={s.id} value={s.id}>
+                    📍 {s.city}: {s.name}
+                  </option>
+                ))}
+              </select>
+            )}
+
+            {/* Unified Action Button */}
+            <button
+              onClick={() => {
+                if (downloadFormat === 'excel') {
+                  handleDownloadExcel(excelCityFilter);
+                } else {
+                  handleDownloadPdf();
+                }
+              }}
+              disabled={downloadFormat === 'excel' ? isExportingExcel : isExportingPdf || !st}
+              className={`flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-black text-white shadow-xs transition-all active:scale-95 cursor-pointer disabled:opacity-50 ${
+                downloadFormat === 'excel'
+                  ? 'bg-gradient-to-r from-emerald-600 to-teal-700 hover:from-emerald-500 hover:to-teal-600'
+                  : 'bg-gradient-to-r from-teal-600 to-cyan-700 hover:from-teal-500 hover:to-cyan-600'
+              }`}
+              title={
+                downloadFormat === 'excel'
+                  ? `Download Excel spreadsheet for ${excelCityFilter}`
+                  : `Download executive PDF dossier for ${st?.name || 'selected location'}`
+              }
             >
-              <option value="All Cities">🌐 All 7 Cities (Master Sheet - 31 Locations)</option>
-              {OPERATIONAL_ZONES.map((zone) => (
-                <option key={zone} value={zone}>
-                  🏙️ {zone}
-                </option>
-              ))}
-            </select>
+              <Download className="w-3.5 h-3.5" />
+              <span>
+                {downloadFormat === 'excel'
+                  ? isExportingExcel
+                    ? 'Exporting Excel...'
+                    : 'Download Excel Sheet'
+                  : isExportingPdf
+                  ? 'Generating PDF...'
+                  : 'Download Location PDF'}
+              </span>
+            </button>
           </div>
 
-          <button
-            onClick={handleDownloadPdf}
-            disabled={isExportingPdf || !st}
-            className="flex items-center gap-2 px-4 py-2.5 rounded-lg text-xs font-bold bg-teal-600 hover:bg-teal-700 text-white shadow-sm transition-all disabled:opacity-50 cursor-pointer"
-            title="Download formal executive PDF report for the selected location"
-          >
-            <FileDown className="w-4 h-4" />
-            <span>{isExportingPdf ? 'Generating PDF...' : 'Download Location PDF'}</span>
-          </button>
-
+          {/* Print View Button */}
           <button
             onClick={handlePrintView}
-            className="flex items-center gap-1.5 px-3 py-2.5 rounded-lg text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200 transition-colors cursor-pointer"
+            className="flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200 transition-colors cursor-pointer"
             title="Print or Save current page layout as PDF"
           >
             <Printer className="w-4 h-4 text-slate-600" />
             <span>Print View</span>
           </button>
-        </div>
-      </div>
-
-      {/* MULTI-CITY EXCEL EXPORT & TELEMETRY DATASET CARD */}
-      <div className="civic-card p-5 border-l-4 border-l-emerald-600 bg-gradient-to-r from-emerald-50/70 via-teal-50/40 to-white no-print">
-        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-          <div className="space-y-1.5">
-            <div className="flex items-center gap-2">
-              <span className="p-1 rounded-md bg-emerald-100 text-emerald-800">
-                <FileSpreadsheet className="w-4 h-4 text-emerald-700" />
-              </span>
-              <h3 className="text-sm font-black text-slate-900 uppercase tracking-wider">
-                Multi-City Hydro-Informatics & Location Dataset (Excel Sheet)
-              </h3>
-              <span className="px-2 py-0.5 rounded-full text-[10px] font-black bg-emerald-600 text-white">
-                UTF-8 EXCEL READY (.XLSX / .CSV)
-              </span>
-            </div>
-            <p className="text-xs text-slate-600 max-w-3xl">
-              Download the complete telemetry database across all <strong>7 monitored operational zones</strong> (Bengaluru, Hyderabad, Chennai, Pune, Vijayawada, Mysuru, Chikkaballapur) with <strong>30 columns</strong> including GPS coordinates, elevation, catchment area, drain capacity, silt & blockage ratios, Doppler rainfall intensity, risk classification, and civic detour advisories.
-            </p>
-            <div className="flex flex-wrap items-center gap-3 pt-1 text-[11px] text-slate-500 font-medium">
-              <span className="flex items-center gap-1 text-emerald-800 font-bold">
-                <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
-                7 Municipal Zones
-              </span>
-              <span>•</span>
-              <span className="flex items-center gap-1 text-slate-700 font-bold">
-                <Table className="w-3.5 h-3.5 text-teal-600" />
-                31 Hydro Choke Points
-              </span>
-              <span>•</span>
-              <span className="flex items-center gap-1 text-slate-700 font-bold">
-                <Database className="w-3.5 h-3.5 text-blue-600" />
-                100% Real-Time Telemetry & Drainage Silt Data
-              </span>
-            </div>
-          </div>
-
-          {/* Quick Export Action Buttons */}
-          <div className="flex flex-wrap sm:flex-nowrap items-center gap-2 flex-shrink-0">
-            <button
-              onClick={() => handleDownloadExcel('All Cities')}
-              disabled={isExportingExcel}
-              className="flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs font-black bg-emerald-600 hover:bg-emerald-700 text-white shadow-md hover:shadow-lg transition-all active:scale-95 cursor-pointer disabled:opacity-50"
-              title="Export complete 31-location dataset for all 7 cities"
-            >
-              <Download className="w-4 h-4 text-emerald-200" />
-              <span>{isExportingExcel ? 'Exporting...' : 'Export All 7 Cities (Master Sheet)'}</span>
-            </button>
-
-            {activeCity !== 'All Cities' && (
-              <button
-                onClick={() => handleDownloadExcel(activeCity)}
-                disabled={isExportingExcel}
-                className="flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl text-xs font-bold bg-white hover:bg-slate-50 text-emerald-900 border border-emerald-300 shadow-xs transition-colors cursor-pointer disabled:opacity-50"
-                title={`Export only locations in ${activeCity}`}
-              >
-                <Globe className="w-3.5 h-3.5 text-emerald-600" />
-                <span>Export {activeCity} Only</span>
-              </button>
-            )}
-          </div>
         </div>
       </div>
 
