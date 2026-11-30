@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useApp, ReportedFloodLocation } from '../context/AppContext';
 import { api } from '../api/client';
-import { playDeviceAlertTone, stopDeviceAlertTone, triggerDeviceNotification, playAreaAlert } from '../utils/soundAlert';
+import { playDeviceAlertTone, stopDeviceAlertTone, triggerDeviceNotification } from '../utils/soundAlert';
 import { getPlacesForZone } from '../utils/operationalZones';
 import {
   Radio,
@@ -10,9 +10,7 @@ import {
   BellRing,
   Smartphone,
   ChevronDown,
-  ChevronUp,
   MapPin,
-  ShieldAlert,
   ArrowRight,
   UserCheck,
   AlertTriangle,
@@ -21,9 +19,6 @@ import {
   Crosshair,
   Loader2,
   Navigation,
-  MessageSquare,
-  Send,
-  CheckCircle2,
   AlertOctagon,
   X
 } from 'lucide-react';
@@ -55,18 +50,8 @@ export const DeviceAlertBanner: React.FC<DeviceAlertBannerProps> = ({ onNavigate
   } = useApp();
 
   const [isAlertClosed, setIsAlertClosed] = useState(false);
-  const [isMinimized, setIsMinimized] = useState(false);
   const [isSounding, setIsSounding] = useState(false);
   const [isDispatching, setIsDispatching] = useState(false);
-  const [isDispatchingSms, setIsDispatchingSms] = useState(false);
-  const [smsModalData, setSmsModalData] = useState<{
-    phone: string;
-    recipient: string;
-    location: string;
-    sms_body: string;
-    delivery_timestamp: string;
-    gateway: string;
-  } | null>(null);
   const [isCheckingLocation, setIsCheckingLocation] = useState(false);
   const [availableLocations, setAvailableLocations] = useState<ReportedFloodLocation[]>([]);
   const [isLocationSelectorOpen, setIsLocationSelectorOpen] = useState(false);
@@ -207,8 +192,8 @@ export const DeviceAlertBanner: React.FC<DeviceAlertBannerProps> = ({ onNavigate
       addToast('Emergency alarm silenced', 'info');
     } else {
       setIsSounding(true);
-      // Play pure audible siren tone and announce live located area name
-      playAreaAlert(activeLoc.street_name, activeLoc.severity === 'red' ? 'emergency' : 'warning');
+      // Play pure audible siren tone (previous acoustic sound)
+      playDeviceAlertTone('emergency');
       addToast(`🔊 Audible Emergency Siren Sounding for ${activeLoc.street_name}!`, 'warning');
       setTimeout(() => setIsSounding(false), 4400);
     }
@@ -293,14 +278,11 @@ export const DeviceAlertBanner: React.FC<DeviceAlertBannerProps> = ({ onNavigate
 
           <div className="flex items-center gap-2 flex-shrink-0">
             <button
-              onClick={() => {
-                setIsAlertClosed(false);
-                setIsMinimized(false);
-              }}
+              onClick={() => setIsAlertClosed(false)}
               className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-black bg-rose-600 hover:bg-rose-500 text-white shadow-md transition-all cursor-pointer hover:scale-105 active:scale-95"
-              title="Open full flood alert message and controls"
+              title="Open alert controls"
             >
-              <span>Open Alert Message</span>
+              <span>Open Alert Controls</span>
               <ChevronDown className="w-3.5 h-3.5" />
             </button>
           </div>
@@ -378,7 +360,7 @@ export const DeviceAlertBanner: React.FC<DeviceAlertBannerProps> = ({ onNavigate
                         setReportedFloodLocation(liveLoc);
                         setIsLocationSelectorOpen(false);
                         addToast(`Active flood alert set to your live location: ${liveLocation.nearestPlaceName}`, 'info');
-                        playAreaAlert(liveLocation.nearestPlaceName, liveLocation.riskLevel === 'Critical' ? 'emergency' : 'warning');
+                        playDeviceAlertTone(liveLocation.riskLevel === 'Critical' ? 'emergency' : 'warning');
                       }}
                       className="w-full text-left p-2.5 rounded-lg text-xs bg-emerald-950/80 border border-emerald-400 text-white transition-all flex items-start gap-2 hover:bg-emerald-900 shadow-sm mb-1.5 cursor-pointer"
                     >
@@ -407,7 +389,7 @@ export const DeviceAlertBanner: React.FC<DeviceAlertBannerProps> = ({ onNavigate
                         setReportedFloodLocation(loc);
                         setIsLocationSelectorOpen(false);
                         addToast(`Alert location changed to ${loc.street_name}`, 'info');
-                        playAreaAlert(loc.street_name, loc.severity === 'red' ? 'emergency' : 'warning');
+                        playDeviceAlertTone(loc.severity === 'red' ? 'emergency' : 'warning');
                       }}
                       className={`w-full text-left p-2 rounded-lg text-xs transition-all flex items-start gap-2 ${
                         activeLoc.street_name === loc.street_name
@@ -461,27 +443,8 @@ export const DeviceAlertBanner: React.FC<DeviceAlertBannerProps> = ({ onNavigate
             </div>
           </div>
 
-          {/* Right: Window Controls (Open/Close Alert Message, Details, Close Alert ✕) - ALWAYS VISIBLE, NEVER CUT OFF */}
+          {/* Right: Window Controls (Details, Close Alert ✕) - ALWAYS VISIBLE, NEVER CUT OFF */}
           <div className="flex items-center gap-2 flex-shrink-0 ml-auto">
-            {/* TOGGLE OPEN / CLOSE ALERT MESSAGE BUTTON */}
-            <button
-              onClick={() => setIsMinimized(!isMinimized)}
-              className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-black bg-white/15 hover:bg-white/25 text-white border border-white/30 shadow-xs transition-all cursor-pointer hover:scale-102"
-              title={isMinimized ? 'Open full alert message and detour instructions' : 'Close alert message details'}
-            >
-              {isMinimized ? (
-                <>
-                  <ChevronDown className="w-3.5 h-3.5 text-amber-300" />
-                  <span>Open Alert Message ▾</span>
-                </>
-              ) : (
-                <>
-                  <ChevronUp className="w-3.5 h-3.5 text-rose-300" />
-                  <span>Close Alert Message ▴</span>
-                </>
-              )}
-            </button>
-
             <button
               onClick={() => onNavigate('alerts')}
               className="flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-bold bg-amber-400 hover:bg-amber-300 text-slate-950 shadow-xs transition-colors cursor-pointer"
@@ -495,7 +458,7 @@ export const DeviceAlertBanner: React.FC<DeviceAlertBannerProps> = ({ onNavigate
             <button
               onClick={() => setIsAlertClosed(true)}
               className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-black bg-rose-600 hover:bg-rose-500 text-white shadow-md border border-rose-300/40 transition-all cursor-pointer hover:scale-105 active:scale-95"
-              title="Close this alert message (can be reopened anytime)"
+              title="Close alert banner (can be reopened anytime)"
             >
               <X className="w-4 h-4" />
               <span>Close Alert ✕</span>
@@ -639,168 +602,7 @@ export const DeviceAlertBanner: React.FC<DeviceAlertBannerProps> = ({ onNavigate
             <span>Simulate Out-of-Location → Login</span>
           </button>
         </div>
-
-        {/* ROW 4: Expanded Advisory Details - Dynamically Reflects the Flood Report Location & Lively Location */}
-        {!isMinimized ? (
-          <div className="mt-2 pt-2 border-t border-rose-700/60 space-y-2">
-            <div className="flex items-center justify-between text-xs text-rose-200">
-              <span className="font-extrabold uppercase tracking-wide flex items-center gap-1.5">
-                <ShieldAlert className="w-3.5 h-3.5 text-amber-400" />
-                Active Flood Advisory & Evacuation Detours:
-              </span>
-              <button
-                onClick={() => setIsMinimized(true)}
-                className="text-[11px] font-bold text-amber-300 hover:text-white underline cursor-pointer flex items-center gap-1"
-                title="Close alert message cards"
-              >
-                <span>Close Alert Message ▴</span>
-              </button>
-            </div>
-
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-2.5 text-xs">
-              <div className="bg-black/35 p-2.5 rounded-lg border border-white/10 space-y-1">
-                <span className="text-[10px] font-bold text-amber-300 uppercase tracking-wide flex items-center gap-1">
-                  <ShieldAlert className="w-3 h-3 text-amber-400" />
-                  Active Flood Alert for {user.name} ({activeLoc.street_name}):
-                </span>
-                <p className="text-white font-medium leading-snug">
-                  🚨 <strong>{activeLoc.source === 'citizen_report' ? 'VERIFIED CITIZEN REPORT' : activeLoc.source === 'live_location' ? 'LIVE CHECKED LOCATION' : 'EOC TELEMETRY NOWCAST'}:</strong> {activeLoc.message}
-                </p>
-              </div>
-
-              <div className="bg-teal-950/45 p-2.5 rounded-lg border border-teal-500/30 space-y-1">
-                <span className="text-[10px] font-bold text-teal-300 uppercase tracking-wide flex items-center justify-between">
-                  <span className="flex items-center gap-1">
-                    <Navigation className="w-3 h-3 text-teal-400" />
-                    Live GPS Tracking & Proximity Engine:
-                  </span>
-                  <span className="text-[10px] text-amber-300 font-bold bg-amber-400/20 px-1.5 py-0.2 rounded">
-                    {isLiveTrackingActive ? '🟢 Live Watch Active' : '⏸️ Tracking Paused'}
-                  </span>
-                </span>
-                <p className="text-teal-100 font-medium leading-snug">
-                  {liveLocation ? (
-                    <>
-                      Nearest Hazard: <strong>{liveLocation.nearestPlaceName}</strong> ({liveLocation.distanceKm} km away) in {liveLocation.city}. Hazard Rating: <span className="text-amber-300 font-bold">{liveLocation.riskLevel} Flood Risk</span>. Auto-Alert Trigger Zone: <strong>≤ {proximityThresholdKm} km</strong>. Tracked: {liveLocation.checkedAt}.
-                    </>
-                  ) : (
-                    <>Continuous GPS tracking is actively monitoring coordinates. Move closer to any underpass to trigger instant proximity warnings.</>
-                  )}
-                </p>
-              </div>
-
-              <div className="bg-emerald-950/40 p-2.5 rounded-lg border border-emerald-500/30 space-y-1">
-                <span className="text-[10px] font-bold text-emerald-300 uppercase tracking-wide flex items-center gap-1">
-                  <MapPin className="w-3 h-3 text-emerald-400" />
-                  Recommended Commuter Action & Detour:
-                </span>
-                <p className="text-emerald-100 font-medium leading-snug">
-                  {activeLoc.recommendation}
-                </p>
-              </div>
-            </div>
-          </div>
-        ) : (
-          <div className="mt-1 pt-1.5 border-t border-rose-800/40 flex items-center justify-between bg-black/20 px-3 py-1.5 rounded-lg border border-white/10 text-xs">
-            <span className="text-rose-200/90 text-[11px] flex items-center gap-1.5">
-              <ShieldAlert className="w-3.5 h-3.5 text-amber-300" />
-              Flood advisory details collapsed. Click <strong>"Open Alert Message"</strong> to inspect detour routes and sensor telemetry.
-            </span>
-            <button
-              onClick={() => setIsMinimized(false)}
-              className="px-2.5 py-1 rounded-md bg-amber-400 hover:bg-amber-300 text-slate-950 font-black text-xs cursor-pointer flex items-center gap-1 shadow-xs transition-colors"
-            >
-              <span>Open Alert Message ▾</span>
-            </button>
-          </div>
-        )}
       </div>
-      {/* 📱 Real-Time Mobile SMS / Cell Broadcast Alert Message Modal */}
-      {smsModalData && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/75 backdrop-blur-sm p-4 animate-in fade-in duration-200">
-          <div className="bg-slate-900 border border-slate-700 text-white rounded-3xl max-w-md w-full shadow-2xl overflow-hidden font-sans">
-            {/* Mobile Notification Header */}
-            <div className="bg-gradient-to-r from-blue-700 via-indigo-700 to-sky-700 p-4 flex items-center justify-between">
-              <div className="flex items-center gap-2.5">
-                <div className="w-9 h-9 rounded-xl bg-white/20 flex items-center justify-center text-white">
-                  <Smartphone className="w-5 h-5 text-sky-200" />
-                </div>
-                <div>
-                  <h4 className="font-extrabold text-sm flex items-center gap-1.5">
-                    <span>SMS Emergency Alert Message</span>
-                    <span className="text-[10px] bg-sky-400/30 text-sky-200 px-1.5 py-0.5 rounded font-black">
-                      DELIVERED
-                    </span>
-                  </h4>
-                  <p className="text-[11px] text-sky-200">
-                    Carrier: BSNL / Airtel / Jio Emergency Cell Broadcast
-                  </p>
-                </div>
-              </div>
-              <button
-                onClick={() => setSmsModalData(null)}
-                className="w-8 h-8 rounded-full bg-black/20 hover:bg-black/40 text-white flex items-center justify-center transition-colors cursor-pointer"
-              >
-                ✕
-              </button>
-            </div>
-
-            {/* Simulated Phone Message Card */}
-            <div className="p-5 space-y-4">
-              {/* Recipient & Sender Metadata */}
-              <div className="bg-slate-800/80 rounded-2xl p-3 border border-slate-700 space-y-1.5 text-xs">
-                <div className="flex items-center justify-between text-slate-400 text-[11px]">
-                  <span>From: <strong className="text-white">VK-JALDRISHTI (NDMA Govt)</strong></span>
-                  <span>{smsModalData.delivery_timestamp}</span>
-                </div>
-                <div className="text-slate-300">
-                  To: <strong className="text-sky-300">{smsModalData.recipient}</strong> (<span className="text-white font-mono">{smsModalData.phone}</span>)
-                </div>
-                <div className="text-[11px] text-teal-400 flex items-center gap-1">
-                  <CheckCircle2 className="w-3.5 h-3.5 text-teal-400" />
-                  <span>{smsModalData.gateway}</span>
-                </div>
-              </div>
-
-              {/* SMS Speech Bubble */}
-              <div className="bg-gradient-to-br from-blue-950/90 to-slate-900 border-2 border-blue-500/50 rounded-2xl p-4 shadow-inner relative">
-                <div className="text-[11px] font-bold text-amber-300 uppercase tracking-wider mb-1.5 flex items-center gap-1">
-                  <AlertTriangle className="w-3.5 h-3.5 text-amber-400" />
-                  HIGH-PRIORITY CIVIC SMS ALERT:
-                </div>
-                <p className="text-xs sm:text-sm text-slate-100 font-medium leading-relaxed font-sans select-all whitespace-pre-wrap">
-                  {smsModalData.sms_body}
-                </p>
-                <div className="mt-3 pt-2 border-t border-slate-700/60 flex items-center justify-between text-[10px] text-slate-400">
-                  <span>Priority: Emergency Flash SMS</span>
-                  <span className="text-emerald-400 font-bold">100% Delivered</span>
-                </div>
-              </div>
-
-              {/* Modal Actions */}
-              <div className="flex gap-2 pt-1">
-                <button
-                  type="button"
-                  onClick={() => {
-                    handleSendSmsAlert();
-                  }}
-                  className="flex-1 py-2.5 px-3 rounded-xl bg-blue-600 hover:bg-blue-500 text-white font-bold text-xs shadow-md transition-all flex items-center justify-center gap-1.5 cursor-pointer"
-                >
-                  <Send className="w-3.5 h-3.5" />
-                  <span>Resend SMS Alert</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setSmsModalData(null)}
-                  className="py-2.5 px-4 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 font-bold text-xs border border-slate-700 transition-colors cursor-pointer"
-                >
-                  Close
-                </button>
-              </div>
-            </div>
-          </div>
-        </div>
-      )}
     </aside>
   );
 };

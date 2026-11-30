@@ -470,9 +470,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       if (forceAlert || (now - lastAlertTimeRef.current > 15000)) {
         lastAlertTimeRef.current = now;
 
-        // 2. Play acoustic siren tone & speak the live area name aloud
+        // 2. Play authentic previous emergency siren tone
         if (user.sound_alerts_enabled !== false) {
-          playAreaAlert(nearest.place.name, nearest.place.default_risk === 'Critical' ? 'emergency' : 'warning');
+          playDeviceAlertTone(nearest.place.default_risk === 'Critical' ? 'emergency' : 'warning');
         }
 
         // 3. Trigger native device browser/OS push notification
