@@ -18,20 +18,8 @@ import {
   CheckCircle,
   Clock,
   Sparkles,
-  ExternalLink,
-  Radio,
-  Megaphone,
-  PhoneCall,
-  ShieldCheck,
-  Volume2,
-  VolumeX,
-  Smartphone,
-  MessageSquare,
-  Send,
-  CheckCircle2,
-  Loader2
+  ExternalLink
 } from 'lucide-react';
-import { playDeviceAlertTone, stopDeviceAlertTone, triggerDeviceNotification } from '../utils/soundAlert';
 import { EOCTacticalPanel } from '../components/EOCTacticalPanel';
 
 interface DashboardPageProps {
@@ -43,35 +31,10 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
   onNavigate,
   onOpenDrainageModal,
 }) => {
-  const { activeCity, refreshTrigger, addToast, portal, user, dispatchSmsAlertToUserPhone, isDispatchingSms: isGlobalDispatchingSms } = useApp();
+  const { activeCity, refreshTrigger, addToast, portal } = useApp();
   const [stats, setStats] = useState<DashboardStats | null>(null);
-  const [emergencyAlert, setEmergencyAlert] = useState<any>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [isSirenActive, setIsSirenActive] = useState(false);
-  const [isDispatchingSms, setIsDispatchingSms] = useState(false);
-  const [smsModalData, setSmsModalData] = useState<{
-    phone: string;
-    recipient: string;
-    location: string;
-    sms_body: string;
-    delivery_timestamp: string;
-    gateway: string;
-  } | null>(null);
-
-  const handleSendSmsAlert = async () => {
-    const phone = user?.phone || '+91 94480 55501';
-    const locName = emergencyAlert?.street_name || 'Majestic KSR Railway Underpass';
-    const alertMsg = emergencyAlert?.message || 'Critical water accumulation detected. Use alternate flyover.';
-    const severity = emergencyAlert?.severity || 'HIGH';
-
-    await dispatchSmsAlertToUserPhone({
-      phone,
-      location: locName,
-      message: alertMsg,
-      severity
-    });
-  };
 
   useEffect(() => {
     let isMounted = true;
@@ -93,18 +56,6 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
       .finally(() => {
         if (isMounted) setLoading(false);
       });
-
-    api
-      .getAlerts({ city: activeCity })
-      .then((res) => {
-        if (isMounted && res.alerts && res.alerts.length > 0) {
-          const majestic = res.alerts.find((a: any) =>
-            a.street_name.toLowerCase().includes('majestic')
-          );
-          setEmergencyAlert(majestic || res.alerts[0]);
-        }
-      })
-      .catch(console.error);
 
     return () => {
       isMounted = false;
@@ -145,154 +96,7 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
         <EOCTacticalPanel onNavigate={onNavigate} />
       )}
 
-      {/* 🚨 DEDICATED CITIZEN LIVE EMERGENCY ADVISORY & PUBLIC MESSAGE ALERT SECTION - PUBLIC MODE */}
-      {portal === 'public' && emergencyAlert && (
-        <div className="civic-card p-5 border-l-4 border-l-rose-600 bg-white shadow-sm space-y-3.5">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-slate-100">
-            <div className="flex items-center gap-2.5">
-              <span className="p-2 rounded-lg bg-rose-600 text-white animate-pulse flex-shrink-0 shadow-sm">
-                <Radio className="w-4 h-4" />
-              </span>
-              <div>
-                <div className="flex items-center gap-2 flex-wrap">
-                  <span className="text-xs font-black uppercase tracking-wider text-rose-700 flex items-center gap-1">
-                    <Smartphone className="w-3.5 h-3.5 text-rose-600" />
-                    🚨 Emergency Message Alert Allocated to This Device
-                  </span>
-                  <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-rose-600 text-white">
-                    LIVE CITIZEN BROADCAST
-                  </span>
-                  <span className="text-xs font-semibold text-slate-500">
-                    Ref: <strong>{emergencyAlert.alert_code}</strong>
-                  </span>
-                </div>
-                <h3 className="text-base font-extrabold text-slate-900 mt-0.5">
-                  {emergencyAlert.title}
-                </h3>
-              </div>
-            </div>
 
-            <div className="flex items-center gap-2 flex-wrap">
-              <button
-                onClick={() => {
-                  if (isSirenActive) {
-                    stopDeviceAlertTone();
-                    setIsSirenActive(false);
-                    addToast('Emergency alarm silenced', 'info');
-                  } else {
-                    setIsSirenActive(true);
-                    playDeviceAlertTone('emergency');
-                    addToast('🔊 Maximum-Decibel Emergency Siren Sounding!', 'warning');
-                    setTimeout(() => setIsSirenActive(false), 4500);
-                  }
-                }}
-                className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-black transition-all shadow-xs ${
-                  isSirenActive
-                    ? 'bg-rose-600 text-white animate-pulse border border-white'
-                    : 'bg-amber-400 hover:bg-amber-300 text-slate-950 font-bold'
-                }`}
-                title="Sound alarm on this device"
-              >
-                {isSirenActive ? (
-                  <>
-                    <VolumeX className="w-3.5 h-3.5 text-white" />
-                    <span>Silence Siren ✕</span>
-                  </>
-                ) : (
-                  <>
-                    <Volume2 className="w-3.5 h-3.5 text-slate-900" />
-                    <span>Sound Loud Siren 🔊</span>
-                  </>
-                )}
-              </button>
-
-              {/* SMS Alert Message Button */}
-              <button
-                onClick={handleSendSmsAlert}
-                disabled={isGlobalDispatchingSms}
-                className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-black bg-gradient-to-r from-sky-500 to-blue-600 hover:from-sky-400 hover:to-blue-500 text-white shadow-xs transition-all active:scale-95 cursor-pointer disabled:opacity-50"
-                title={`Send direct SMS Message Alert to your registered mobile phone (${user?.phone || '+91 94480 55501'})`}
-              >
-                {isGlobalDispatchingSms ? (
-                  <>
-                    <Loader2 className="w-3.5 h-3.5 animate-spin text-white" />
-                    <span>Sending SMS...</span>
-                  </>
-                ) : (
-                  <>
-                    <Smartphone className="w-3.5 h-3.5 text-white" />
-                    <span>Send SMS Alert to {user?.phone || '+91 94480 55501'} 📱</span>
-                  </>
-                )}
-              </button>
-
-              <button
-                onClick={async () => {
-                  const sent = await triggerDeviceNotification(
-                    '🚨 JalDrishti Device Flood Alert',
-                    emergencyAlert.message || 'MODERATE RISK: Majestic KSR Railway Underpass'
-                  );
-                  if (sent) {
-                    addToast('🔔 Device push notification sent', 'success');
-                  } else {
-                    addToast('Allow browser notifications for background device alerts', 'info');
-                  }
-                }}
-                className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold bg-teal-50 hover:bg-teal-100 text-teal-800 border border-teal-300 transition-colors shadow-xs"
-                title="Send notification to this device"
-              >
-                <BellRing className="w-3.5 h-3.5 text-teal-600" />
-                <span>Device Push</span>
-              </button>
-
-              <button
-                onClick={() => onNavigate('alerts')}
-                className="px-3.5 py-1.5 rounded-lg text-xs font-bold bg-rose-600 hover:bg-rose-700 text-white transition-colors shadow-xs"
-              >
-                Full Advisories & Detours →
-              </button>
-            </div>
-          </div>
-
-          {/* Device allocation status badge */}
-          <div className="p-2.5 rounded-lg bg-rose-50/70 border border-rose-200/80 flex items-center justify-between flex-wrap gap-2 text-xs">
-            <div className="flex items-center gap-2">
-              <span className="w-2.5 h-2.5 rounded-full bg-emerald-500 animate-ping" />
-              <span className="font-bold text-rose-950">
-                Connected Device Allocation:
-              </span>
-              <span className="text-rose-800 font-semibold">
-                This Device is armed & receiving live cell broadcast for <strong>Majestic KSR Underpass (Ward 94)</strong>
-              </span>
-            </div>
-            <span className="text-[11px] font-mono text-rose-700 font-bold bg-white/70 px-2 py-0.5 rounded border border-rose-200">
-              Active Channel: Public Cell Broadcast & Web Audio
-            </span>
-          </div>
-
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
-            <div className="p-3.5 rounded-lg bg-slate-900 text-white space-y-1">
-              <span className="text-teal-400 font-bold uppercase tracking-wider text-[10px] flex items-center gap-1.5">
-                <Megaphone className="w-3.5 h-3.5" />
-                Official Message Alert Passed to Public Users:
-              </span>
-              <p className="text-slate-100 font-medium leading-relaxed">
-                "{emergencyAlert.message}"
-              </p>
-            </div>
-
-            <div className="p-3.5 rounded-lg bg-teal-50 border border-teal-200 text-teal-950 space-y-1">
-              <span className="text-teal-900 font-bold uppercase tracking-wider text-[10px] flex items-center gap-1.5">
-                <ShieldCheck className="w-3.5 h-3.5 text-teal-700" />
-                Civic Safety Recommendation & Detour:
-              </span>
-              <p className="text-teal-900 font-semibold leading-relaxed">
-                "{emergencyAlert.recommendation}"
-              </p>
-            </div>
-          </div>
-        </div>
-      )}
 
       {/* Alert Banner if High-Risk Exists */}
       {stats.severe_risk_count > 0 && (
@@ -689,93 +493,6 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
           ))}
         </div>
       </div>
-
-      {/* 📱 Real-Time Mobile SMS Alert Message Modal */}
-      {smsModalData && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/75 backdrop-blur-sm p-4 animate-in fade-in duration-200">
-          <div className="bg-slate-900 border border-slate-700 text-white rounded-3xl max-w-md w-full shadow-2xl overflow-hidden font-sans">
-            {/* Mobile Notification Header */}
-            <div className="bg-gradient-to-r from-blue-700 via-indigo-700 to-sky-700 p-4 flex items-center justify-between">
-              <div className="flex items-center gap-2.5">
-                <div className="w-9 h-9 rounded-xl bg-white/20 flex items-center justify-center text-white">
-                  <Smartphone className="w-5 h-5 text-sky-200" />
-                </div>
-                <div>
-                  <h4 className="font-extrabold text-sm flex items-center gap-1.5">
-                    <span>SMS Emergency Alert Message</span>
-                    <span className="text-[10px] bg-sky-400/30 text-sky-200 px-1.5 py-0.5 rounded font-black">
-                      DELIVERED
-                    </span>
-                  </h4>
-                  <p className="text-[11px] text-sky-200">
-                    Carrier: BSNL / Airtel / Jio Emergency Cell Broadcast
-                  </p>
-                </div>
-              </div>
-              <button
-                onClick={() => setSmsModalData(null)}
-                className="w-8 h-8 rounded-full bg-black/20 hover:bg-black/40 text-white flex items-center justify-center transition-colors cursor-pointer"
-              >
-                ✕
-              </button>
-            </div>
-
-            {/* Simulated Phone Message Card */}
-            <div className="p-5 space-y-4">
-              {/* Recipient & Sender Metadata */}
-              <div className="bg-slate-800/80 rounded-2xl p-3 border border-slate-700 space-y-1.5 text-xs">
-                <div className="flex items-center justify-between text-slate-400 text-[11px]">
-                  <span>From: <strong className="text-white">VK-JALDRISHTI (NDMA Govt)</strong></span>
-                  <span>{smsModalData.delivery_timestamp}</span>
-                </div>
-                <div className="text-slate-300">
-                  To: <strong className="text-sky-300">{smsModalData.recipient}</strong> (<span className="text-white font-mono">{smsModalData.phone}</span>)
-                </div>
-                <div className="text-[11px] text-teal-400 flex items-center gap-1">
-                  <CheckCircle2 className="w-3.5 h-3.5 text-teal-400" />
-                  <span>{smsModalData.gateway}</span>
-                </div>
-              </div>
-
-              {/* SMS Speech Bubble */}
-              <div className="bg-gradient-to-br from-blue-950/90 to-slate-900 border-2 border-blue-500/50 rounded-2xl p-4 shadow-inner relative">
-                <div className="text-[11px] font-bold text-amber-300 uppercase tracking-wider mb-1.5 flex items-center gap-1">
-                  <AlertTriangle className="w-3.5 h-3.5 text-amber-400" />
-                  HIGH-PRIORITY CIVIC SMS ALERT:
-                </div>
-                <p className="text-xs sm:text-sm text-slate-100 font-medium leading-relaxed font-sans select-all whitespace-pre-wrap">
-                  {smsModalData.sms_body}
-                </p>
-                <div className="mt-3 pt-2 border-t border-slate-700/60 flex items-center justify-between text-[10px] text-slate-400">
-                  <span>Priority: Emergency Flash SMS</span>
-                  <span className="text-emerald-400 font-bold">100% Delivered</span>
-                </div>
-              </div>
-
-              {/* Modal Actions */}
-              <div className="flex gap-2 pt-1">
-                <button
-                  type="button"
-                  onClick={() => {
-                    handleSendSmsAlert();
-                  }}
-                  className="flex-1 py-2.5 px-3 rounded-xl bg-blue-600 hover:bg-blue-500 text-white font-bold text-xs shadow-md transition-all flex items-center justify-center gap-1.5 cursor-pointer"
-                >
-                  <Send className="w-3.5 h-3.5" />
-                  <span>Resend SMS Alert</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setSmsModalData(null)}
-                  className="py-2.5 px-4 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 font-bold text-xs border border-slate-700 transition-colors cursor-pointer"
-                >
-                  Close
-                </button>
-              </div>
-            </div>
-          </div>
-        </div>
-      )}
     </div>
   );
 };
