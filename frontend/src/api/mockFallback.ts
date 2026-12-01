@@ -304,34 +304,44 @@ export function getMockResponse<T>(url: string, options?: RequestInit): T | null
       if (stored) registry = JSON.parse(stored);
     } catch {}
 
-    const cleanPhone = (body.phone || '').replace(/\D/g, '');
-    const isExisting = Boolean(registry[cleanPhone]);
+    const rawPhone = (body.phone || '').trim();
+    const rawEmail = (body.email || '').trim();
+    const cleanPhone = rawPhone.replace(/\D/g, '');
+    const emailKey = rawEmail.toLowerCase();
+    const existingRecord = Object.values(registry).find((u: any) => {
+      const uPhone = (u.phone || '').replace(/\D/g, '');
+      return (cleanPhone && cleanPhone.length >= 7 && uPhone.endsWith(cleanPhone.slice(-10))) ||
+             (emailKey && u.email && u.email.toLowerCase() === emailKey);
+    });
+    const registryKey = cleanPhone.length >= 7 ? cleanPhone : (emailKey || 'default');
+    const isExisting = Boolean(existingRecord);
 
     const mockUser = {
-      ...(registry[cleanPhone] || {}),
-      id: registry[cleanPhone]?.id || Math.floor(Math.random() * 900) + 100,
-      role: body.role || registry[cleanPhone]?.role || 'citizen',
-      name: body.name || registry[cleanPhone]?.name || 'Citizen User',
-      phone: body.phone || registry[cleanPhone]?.phone || '+91 94480 55501',
-      email: body.email || registry[cleanPhone]?.email || 'citizen@jaldrishti.gov.in',
-      state: body.state || registry[cleanPhone]?.state || 'Karnataka',
-      district: body.district || registry[cleanPhone]?.district || 'Chikkaballapur',
-      city: body.city || registry[cleanPhone]?.city || 'Chikkaballapur',
-      ward: body.ward_no || registry[cleanPhone]?.ward_no || 'Ward 12',
-      ward_no: body.ward_no || registry[cleanPhone]?.ward_no || 'Ward 12',
-      ward_name: body.ward_name || registry[cleanPhone]?.ward_name || 'BB Road - Shidlaghatta Circle Underpass Sump',
-      house_no: body.house_no || registry[cleanPhone]?.house_no || '#14 Main Road',
-      pincode: body.pincode || registry[cleanPhone]?.pincode || '562101',
-      address: body.address || registry[cleanPhone]?.address || 'Near Shidlaghatta Circle Underpass Sump',
-      nearest_spot: body.nearest_spot || registry[cleanPhone]?.nearest_spot || 'BB Road - Shidlaghatta Circle Underpass Sump',
+      ...(existingRecord || {}),
+      id: existingRecord?.id || Math.floor(Math.random() * 900) + 100,
+      role: body.role || existingRecord?.role || 'citizen',
+      name: body.name || existingRecord?.name || (cleanPhone ? `Resident (${cleanPhone.slice(-4)})` : rawEmail.split('@')[0] || 'Citizen User'),
+      phone: rawPhone || existingRecord?.phone || '',
+      email: rawEmail || existingRecord?.email || '',
+      state: body.state || existingRecord?.state || 'Karnataka',
+      district: body.district || existingRecord?.district || 'Chikkaballapur',
+      city: body.city || existingRecord?.city || 'Chikkaballapur',
+      ward: body.ward_no || existingRecord?.ward_no || 'Ward 12',
+      ward_no: body.ward_no || existingRecord?.ward_no || 'Ward 12',
+      ward_name: body.ward_name || existingRecord?.ward_name || 'BB Road - Shidlaghatta Circle Underpass Sump',
+      house_no: body.house_no || existingRecord?.house_no || '#14 Main Road',
+      pincode: body.pincode || existingRecord?.pincode || '562101',
+      address: body.address || existingRecord?.address || 'Near Shidlaghatta Circle Underpass Sump',
+      nearest_spot: body.nearest_spot || existingRecord?.nearest_spot || 'BB Road - Shidlaghatta Circle Underpass Sump',
       alerts_enabled: true,
       sound_alerts_enabled: true,
       sms_alerts_enabled: true,
       isLoggedIn: true
     };
 
+    const contactDisplay = mockUser.phone || mockUser.email;
     try {
-      registry[cleanPhone] = mockUser;
+      registry[registryKey] = mockUser;
       localStorage.setItem('jaldrishti_users_registry', JSON.stringify(registry));
       localStorage.setItem('jaldrishti_user', JSON.stringify(mockUser));
       sessionStorage.setItem('jaldrishti_auth_active', 'true');
@@ -341,7 +351,7 @@ export function getMockResponse<T>(url: string, options?: RequestInit): T | null
       status: 'success',
       is_existing_user: isExisting,
       message: isExisting
-        ? `Existing registration found for ${mockUser.phone}! Loaded your profile for ${mockUser.name} in ${mockUser.city}.`
+        ? `Existing registration found for ${contactDisplay}! Loaded your profile for ${mockUser.name} in ${mockUser.city}.`
         : `Welcome, ${mockUser.name}! Residence registered for flood sirens.`,
       user: mockUser
     } as unknown as T;
@@ -350,7 +360,9 @@ export function getMockResponse<T>(url: string, options?: RequestInit): T | null
   if (url.includes('/api/auth/login') && method === 'POST') {
     const body = options?.body ? JSON.parse(options.body as string) : {};
     const identifier = (body.identifier || body.phone || body.email || '').trim();
-    const clean = identifier.replace(/\D/g, '');
+    const isEmailIdent = identifier.includes('@');
+    const clean = isEmailIdent ? '' : identifier.replace(/\D/g, '');
+    const emailIdent = isEmailIdent ? identifier.toLowerCase() : (body.email || '').trim().toLowerCase();
 
     let registry: Record<string, any> = {};
     try {
@@ -360,10 +372,10 @@ export function getMockResponse<T>(url: string, options?: RequestInit): T | null
 
     let savedUser = Object.values(registry).find((u: any) => {
       const uPhone = (u.phone || '').replace(/\D/g, '');
-      return (clean && uPhone.endsWith(clean.slice(-10))) || (u.email && u.email.toLowerCase() === identifier.toLowerCase());
+      return (clean && clean.length >= 7 && uPhone.endsWith(clean.slice(-10))) || (emailIdent && u.email && u.email.toLowerCase() === emailIdent);
     });
 
-    if (!savedUser && (identifier.includes('94480') || identifier.includes('Manjunath') || !identifier)) {
+    if (!savedUser && (identifier.includes('94480') || identifier.toLowerCase().includes('manjunath') || !identifier)) {
       savedUser = {
         id: 1,
         role: 'citizen',
@@ -392,9 +404,9 @@ export function getMockResponse<T>(url: string, options?: RequestInit): T | null
     const mockUser = savedUser || {
       id: Math.floor(Math.random() * 900) + 100,
       role: body.role || 'citizen',
-      name: body.name || `Resident (${identifier.slice(-4) || '5501'})`,
-      phone: body.phone || identifier || '+91 94480 55501',
-      email: body.email || `${identifier || 'user'}@jaldrishti.gov.in`,
+      name: body.name || (isEmailIdent ? identifier.split('@')[0] : `Resident (${clean.slice(-4) || '5501'})`),
+      phone: isEmailIdent ? (body.phone || '') : (body.phone || identifier || '+91 94480 55501'),
+      email: isEmailIdent ? identifier : (body.email || ''),
       state: body.state || 'Karnataka',
       district: body.district || 'Chikkaballapur',
       city: body.city || 'Chikkaballapur',
@@ -411,8 +423,10 @@ export function getMockResponse<T>(url: string, options?: RequestInit): T | null
       isLoggedIn: true
     };
 
+    const registryKey = clean.length >= 7 ? clean : emailIdent;
+    const contactDisplay = mockUser.phone || mockUser.email;
     try {
-      if (clean) registry[clean] = mockUser;
+      if (registryKey) registry[registryKey] = mockUser;
       localStorage.setItem('jaldrishti_users_registry', JSON.stringify(registry));
       localStorage.setItem('jaldrishti_user', JSON.stringify(mockUser));
       sessionStorage.setItem('jaldrishti_auth_active', 'true');
@@ -422,7 +436,7 @@ export function getMockResponse<T>(url: string, options?: RequestInit): T | null
       status: 'success',
       is_existing_user: isExisting,
       message: isExisting
-        ? `Welcome back, ${mockUser.name}! Existing details retrieved for ${mockUser.phone}. Loaded saved location: ${mockUser.house_no} ${mockUser.ward_name}, ${mockUser.city}.`
+        ? `Welcome back, ${mockUser.name}! Existing details retrieved for ${contactDisplay}. Loaded saved location: ${mockUser.house_no} ${mockUser.ward_name}, ${mockUser.city}.`
         : `Signed in successfully as ${mockUser.name}`,
       user: mockUser
     } as unknown as T;

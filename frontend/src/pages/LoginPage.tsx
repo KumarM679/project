@@ -9,8 +9,7 @@ import {
   findNearestMonitoredPlace,
   ZONE_LOCATION_METADATA,
   INDIAN_STATES,
-  evaluateLocationGeofence,
-  MAX_OPERATIONAL_RADIUS_KM
+  evaluateLocationGeofence
 } from '../utils/operationalZones';
 import {
   User,
@@ -26,17 +25,12 @@ import {
   ArrowLeft,
   Crosshair,
   Loader2,
-  Lock,
-  Eye,
-  EyeOff,
   Home,
   KeyRound,
   ShieldCheck,
   Server,
   AlertOctagon,
-  CheckCircle2,
-  Info,
-  Check
+  CheckCircle2
 } from 'lucide-react';
 
 interface LoginPageProps {
@@ -50,10 +44,8 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onSuccess, onBack }) => {
   // Mode: 'signin' (Log In) vs 'signup' (Register with full location)
   const [authMode, setAuthMode] = useState<'signin' | 'signup'>('signin');
 
-  // Sign In State
-  const [loginIdentifier, setLoginIdentifier] = useState(user.phone || '');
-  const [loginPassword, setLoginPassword] = useState('');
-  const [showPassword, setShowPassword] = useState(false);
+  // Sign In State (Phone Number or Email only — no password required)
+  const [loginIdentifier, setLoginIdentifier] = useState(user.phone || user.email || '');
 
   // Existing user detected hint
   const [existingUserHint, setExistingUserHint] = useState<any>(null);
@@ -96,7 +88,6 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onSuccess, onBack }) => {
   );
   const [phone, setPhone] = useState(user.phone || '');
   const [email, setEmail] = useState(user.email || '');
-  const [password, setPassword] = useState('');
 
   // Detailed Location State
   const [city, setCity] = useState(user.city || 'Chikkaballapur');
@@ -187,21 +178,32 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onSuccess, onBack }) => {
     );
   };
 
-  // Sign In / Log In Handler
+  // Sign In / Log In Handler (Passwordless: Phone Number or Email Only)
   const handleSignIn = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!loginIdentifier.trim()) {
-      addToast('Please enter your Registered Mobile Phone Number or Email', 'error');
+    const cleanIdent = loginIdentifier.trim();
+    if (!cleanIdent) {
+      addToast('Please enter your Mobile Phone Number or Email Address', 'error');
+      return;
+    }
+
+    const isEmail = cleanIdent.includes('@');
+    if (isEmail) {
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanIdent)) {
+        addToast('Please enter a valid Email Address', 'error');
+        return;
+      }
+    } else if (cleanIdent.replace(/\D/g, '').length < 8) {
+      addToast('Please enter a valid Mobile Phone Number (at least 8 digits) or Email Address', 'error');
       return;
     }
 
     setIsLoading(true);
     try {
       const res = await api.loginUser({
-        identifier: loginIdentifier.trim(),
-        phone: loginIdentifier.trim(),
-        email: loginIdentifier.trim(),
-        password: loginPassword.trim() || undefined
+        identifier: cleanIdent,
+        phone: isEmail ? undefined : cleanIdent,
+        email: isEmail ? cleanIdent : undefined
       });
 
       loginUserSession(res.user);
@@ -222,26 +224,36 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onSuccess, onBack }) => {
       }
       onSuccess();
     } catch (err: any) {
-      addToast(err.message || 'Login failed. Please check your credentials or create an account.', 'error');
+      addToast(err.message || 'Sign in failed. Please check your phone number or email.', 'error');
     } finally {
       setIsLoading(false);
     }
   };
 
-  // Sign Up / Registration Handler with Full Location Details
+  // Sign Up / Registration Handler (Phone Number or Email + Location Details)
   const handleSignUp = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!name.trim()) {
-      addToast('Please enter your Full Name', 'error');
+    const cleanPhone = phone.trim();
+    const cleanEmail = email.trim();
+    const hasValidPhone = cleanPhone.replace(/\D/g, '').length >= 8;
+    const hasValidEmail = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail);
+
+    if (!hasValidPhone && !hasValidEmail) {
+      addToast('Please enter a valid Mobile Phone Number or Email Address', 'error');
       return;
     }
-    if (!phone.trim() || phone.replace(/\D/g, '').length < 8) {
+    if (cleanPhone && !hasValidPhone) {
       addToast('Please enter a valid 10-digit mobile phone number', 'error');
       return;
     }
-    if (!houseNo.trim()) {
-      addToast('Please enter your House / Flat / Building No', 'warning');
+    if (cleanEmail && !hasValidEmail) {
+      addToast('Please enter a valid email address', 'error');
+      return;
     }
+
+    const resolvedName =
+      name.trim() ||
+      (hasValidPhone ? `Resident (${cleanPhone.replace(/\D/g, '').slice(-4)})` : cleanEmail.split('@')[0]);
 
     setIsLoading(true);
     try {
@@ -249,10 +261,9 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onSuccess, onBack }) => {
       const matchedPlace = places.find((p) => p.name === wardName) || places[0];
 
       const res = await api.registerUser({
-        name: name.trim(),
-        phone: phone.trim(),
-        email: email.trim(),
-        password: password.trim() || 'preset',
+        name: resolvedName,
+        phone: cleanPhone,
+        email: cleanEmail,
         role: 'citizen',
         state: state.trim() || 'Karnataka',
         district: district.trim() || city,
@@ -277,7 +288,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onSuccess, onBack }) => {
       setMuteAllAudio(false);
       if (res.is_existing_user) {
         addToast(
-          `ℹ️ Existing Profile Found! Phone already registered to ${res.user.name}. Loaded your saved address in ${city} (${pincode}).`,
+          `ℹ️ Existing Profile Found! Contact already registered to ${res.user.name}. Loaded your saved address in ${city} (${pincode}).`,
           'info'
         );
       } else {
@@ -405,7 +416,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onSuccess, onBack }) => {
                 <label className="block text-xs font-bold text-slate-700 mb-1 flex items-center justify-between">
                   <span className="flex items-center gap-1.5">
                     <Phone className="w-3.5 h-3.5 text-blue-600" />
-                    Mobile Phone Number or Registered Email <span className="text-rose-500">*</span>
+                    Phone Number or Email Address <span className="text-rose-500">*</span>
                   </span>
                   {isLookingUp && <span className="text-[10px] text-blue-600 font-medium">Checking profile...</span>}
                 </label>
@@ -446,34 +457,8 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onSuccess, onBack }) => {
                 )}
 
                 <p className="text-[11px] text-slate-500 mt-1">
-                  Enter the phone number or email you used when creating your resident flood alert account.
+                  Enter only your mobile phone number or email address — no password needed.
                 </p>
-              </div>
-
-              <div>
-                <div className="flex items-center justify-between mb-1">
-                  <label className="text-xs font-bold text-slate-700 flex items-center gap-1.5">
-                    <Lock className="w-3.5 h-3.5 text-blue-600" />
-                    Security PIN / Password (Optional)
-                  </label>
-                  <span className="text-[11px] text-slate-400">Leave blank for quick SMS OTP access</span>
-                </div>
-                <div className="relative">
-                  <input
-                    type={showPassword ? 'text' : 'password'}
-                    value={loginPassword}
-                    onChange={(e) => setLoginPassword(e.target.value)}
-                    placeholder="Enter 4-digit PIN or password (or leave empty)"
-                    className="w-full text-xs px-3.5 py-2.5 pr-10 rounded-xl border border-slate-300 focus:outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500 font-medium text-slate-900 bg-white"
-                  />
-                  <button
-                    type="button"
-                    onClick={() => setShowPassword(!showPassword)}
-                    className="absolute right-3 top-2.5 text-slate-400 hover:text-slate-600"
-                  >
-                    {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-                  </button>
-                </div>
               </div>
             </div>
 
@@ -515,37 +500,27 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onSuccess, onBack }) => {
 
             {/* Personal Details */}
             <div className="border border-slate-200 rounded-2xl p-4 bg-slate-50/50 space-y-3">
-              <span className="text-[11px] font-black text-slate-800 uppercase tracking-wider block flex items-center gap-1.5">
-                <User className="w-3.5 h-3.5 text-blue-600" />
-                1. Resident Identity Credentials
-              </span>
+              <div className="flex items-center justify-between flex-wrap gap-1">
+                <span className="text-[11px] font-black text-slate-800 uppercase tracking-wider flex items-center gap-1.5">
+                  <User className="w-3.5 h-3.5 text-blue-600" />
+                  1. Sign Up with Phone Number or Email (No Password Required)
+                </span>
+                <span className="text-[10px] font-semibold text-blue-700 bg-blue-50 px-2 py-0.5 rounded-full border border-blue-200">
+                  Enter Phone OR Email
+                </span>
+              </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-xs font-bold text-slate-700 mb-1">
-                    Full Name <span className="text-rose-500">*</span>
-                  </label>
-                  <input
-                    type="text"
-                    required
-                    value={name}
-                    onChange={(e) => setName(e.target.value)}
-                    placeholder="e.g. Manjunath Gowda"
-                    className="w-full text-xs px-3 py-2 rounded-lg border border-slate-300 focus:outline-none focus:border-blue-500 font-semibold text-slate-900 bg-white"
-                  />
-                </div>
-
                 <div>
                   <label className="block text-xs font-bold text-slate-700 mb-1 flex items-center justify-between">
                     <span className="flex items-center gap-1">
                       <Phone className="w-3.5 h-3.5 text-blue-600" />
-                      Mobile Phone Number <span className="text-rose-500">*</span>
+                      Mobile Phone Number
                     </span>
                     {isLookingUp && <span className="text-[10px] text-blue-600 font-medium">Checking...</span>}
                   </label>
                   <input
                     type="tel"
-                    required
                     value={phone}
                     onChange={(e) => {
                       setPhone(e.target.value);
@@ -554,47 +529,50 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onSuccess, onBack }) => {
                     placeholder="+91 94480 55501"
                     className="w-full text-xs px-3 py-2 rounded-lg border border-slate-300 focus:outline-none focus:border-blue-500 font-semibold text-slate-900 bg-white"
                   />
-                  {existingUserHint && (
-                    <div className="mt-2 p-2.5 rounded-lg bg-teal-50 border border-teal-300 text-teal-900 text-xs">
-                      <span className="font-bold text-teal-800 flex items-center gap-1">
-                        <CheckCircle2 className="w-3.5 h-3.5 text-teal-600" />
-                        Existing resident account found for {existingUserHint.name}!
-                      </span>
-                      <p className="text-[11px] text-teal-700 mt-0.5">
-                        We prefilled your saved address in {existingUserHint.city}. Submitting will update/arm your alerts.
-                      </p>
-                    </div>
-                  )}
                 </div>
 
                 <div>
                   <label className="block text-xs font-bold text-slate-700 mb-1 flex items-center gap-1">
                     <Mail className="w-3.5 h-3.5 text-blue-600" />
-                    Email Address (Optional)
+                    Email Address
                   </label>
                   <input
                     type="email"
                     value={email}
-                    onChange={(e) => setEmail(e.target.value)}
+                    onChange={(e) => {
+                      setEmail(e.target.value);
+                      handleLookupIdentifier(e.target.value);
+                    }}
                     placeholder="resident@example.com"
                     className="w-full text-xs px-3 py-2 rounded-lg border border-slate-300 focus:outline-none focus:border-blue-500 font-medium text-slate-900 bg-white"
                   />
                 </div>
 
-                <div>
-                  <label className="block text-xs font-bold text-slate-700 mb-1 flex items-center gap-1">
-                    <Lock className="w-3.5 h-3.5 text-blue-600" />
-                    Account Password / PIN
+                <div className="sm:col-span-2">
+                  <label className="block text-xs font-bold text-slate-700 mb-1">
+                    Full Name (Optional)
                   </label>
                   <input
-                    type="password"
-                    value={password}
-                    onChange={(e) => setPassword(e.target.value)}
-                    placeholder="Set security PIN or password"
-                    className="w-full text-xs px-3 py-2 rounded-lg border border-slate-300 focus:outline-none focus:border-blue-500 font-medium text-slate-900 bg-white"
+                    type="text"
+                    value={name}
+                    onChange={(e) => setName(e.target.value)}
+                    placeholder="e.g. Manjunath Gowda"
+                    className="w-full text-xs px-3 py-2 rounded-lg border border-slate-300 focus:outline-none focus:border-blue-500 font-semibold text-slate-900 bg-white"
                   />
                 </div>
               </div>
+
+              {existingUserHint && (
+                <div className="p-2.5 rounded-lg bg-teal-50 border border-teal-300 text-teal-900 text-xs">
+                  <span className="font-bold text-teal-800 flex items-center gap-1">
+                    <CheckCircle2 className="w-3.5 h-3.5 text-teal-600" />
+                    Existing resident account found for {existingUserHint.name}!
+                  </span>
+                  <p className="text-[11px] text-teal-700 mt-0.5">
+                    We prefilled your saved address in {existingUserHint.city}. Submitting will update/arm your alerts.
+                  </p>
+                </div>
+              )}
             </div>
 
             {/* Comprehensive Location Details */}
@@ -718,11 +696,10 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onSuccess, onBack }) => {
                 <div>
                   <label className="block text-xs font-bold text-slate-700 mb-1 flex items-center gap-1">
                     <Home className="w-3.5 h-3.5 text-blue-600" />
-                    House No / Door No / Flat <span className="text-rose-500">*</span>
+                    House No / Door No / Flat (Optional)
                   </label>
                   <input
                     type="text"
-                    required
                     value={houseNo}
                     onChange={(e) => setHouseNo(e.target.value)}
                     placeholder="e.g. #24/A, Ground Floor, Sri Krishna Nilaya"
