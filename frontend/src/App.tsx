@@ -136,7 +136,6 @@ export const App: React.FC = () => {
         }}
         activeAlertsCount={activeAlertsCount}
         isOpen={isSidebarOpen}
-        onToggle={() => setIsSidebarOpen((prev) => !prev)}
       />
 
       {/* Main Content Area */}
