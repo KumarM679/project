@@ -817,7 +817,7 @@ def register_user():
     raw_name = (data.get('name') or '').strip()
     phone = (data.get('phone') or '').strip()
     email = (data.get('email') or '').strip()
-    password = (data.get('password') or 'preset').strip()
+    raw_password = (data.get('password') or '').strip()
     role = data.get('role', 'citizen')
 
     # Detailed location attributes
@@ -851,6 +851,10 @@ def register_user():
     if not existing and email:
         existing = find_user_by_identifier(cursor, email)
 
+    if not existing and not raw_password:
+        conn.close()
+        return jsonify({'error': 'Please enter a password to create your account'}), 400
+
     phone_val = phone or None
     email_val = email or None
 
@@ -860,13 +864,13 @@ def register_user():
         SET name = ?,
             phone = COALESCE(?, phone),
             email = COALESCE(?, email),
-            password_hash = COALESCE(?, password_hash),
+            password_hash = COALESCE(NULLIF(?, ''), password_hash),
             state = ?, district = ?, city = ?, ward_no = ?, ward_name = ?,
             house_no = ?, pincode = ?, address = ?, nearest_spot = ?, street_id = ?,
             role = ?, alerts_enabled = ?, sound_alerts_enabled = ?, sms_alerts_enabled = ?,
             last_login = CURRENT_TIMESTAMP
         WHERE id = ?
-        ''', (name, phone_val, email_val, password, state, district, city, ward_no, ward_name, house_no, pincode, address, nearest_spot, street_id, role, alerts_enabled, sound_alerts_enabled, sms_alerts_enabled, existing['id']))
+        ''', (name, phone_val, email_val, raw_password, state, district, city, ward_no, ward_name, house_no, pincode, address, nearest_spot, street_id, role, alerts_enabled, sound_alerts_enabled, sms_alerts_enabled, existing['id']))
         user_id = existing['id']
     else:
         suffix = (clean_phone[-4:] if clean_phone else (email.split('@')[0][:4].upper()))
@@ -874,12 +878,13 @@ def register_user():
         cursor.execute('''
         INSERT INTO users (name, phone, email, password_hash, role, state, district, city, ward_no, ward_name, house_no, pincode, address, nearest_spot, street_id, alerts_enabled, sound_alerts_enabled, sms_alerts_enabled, badge_number)
         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-        ''', (name, phone_val, email_val, password, role, state, district, city, ward_no, ward_name, house_no, pincode, address, nearest_spot, street_id, alerts_enabled, sound_alerts_enabled, sms_alerts_enabled, badge))
+        ''', (name, phone_val, email_val, raw_password, role, state, district, city, ward_no, ward_name, house_no, pincode, address, nearest_spot, street_id, alerts_enabled, sound_alerts_enabled, sms_alerts_enabled, badge))
         user_id = cursor.lastrowid
 
     conn.commit()
     cursor.execute("SELECT * FROM users WHERE id = ?", (user_id,))
     user = dict(cursor.fetchone())
+    user.pop('password_hash', None)
     conn.close()
 
     contact_display = phone or email
@@ -938,7 +943,6 @@ def login_user():
     cursor = conn.cursor()
 
     user = None
-    was_existing_user = True
     if preset == 'citizen':
         cursor.execute("SELECT * FROM users WHERE role = 'citizen' ORDER BY id ASC LIMIT 1")
         user = cursor.fetchone()
@@ -948,45 +952,45 @@ def login_user():
     elif identifier or phone or email:
         target = identifier or phone or email
         user = find_user_by_identifier(cursor, target)
-        was_existing_user = bool(user)
 
-        # Quick-provision new passwordless citizen account with phone OR email
-        if not user and (phone or email):
-            clean_phone = re.sub(r'\D', '', phone)
-            name = data.get('name') or (f"Resident ({clean_phone[-4:]})" if clean_phone else email.split('@')[0])
-            city = data.get('city') or 'Chikkaballapur'
-            state = data.get('state') or 'Karnataka'
-            district = data.get('district') or 'Chikkaballapur'
-            ward_no = data.get('ward_no') or 'Ward 12'
-            ward = data.get('ward_name') or 'BB Road - Shidlaghatta Circle Underpass Sump (Ward 12)'
-            suffix = clean_phone[-4:] if clean_phone else email.split('@')[0][:4].upper()
-            badge = f"CITIZEN-{city[:2].upper()}-{suffix}"
-            cursor.execute('''
-            INSERT INTO users (name, phone, email, password_hash, role, state, district, city, ward_no, ward_name, badge_number)
-            VALUES (?, ?, ?, ?, 'citizen', ?, ?, ?, ?, ?, ?)
-            ''', (name, phone or None, email or None, password or 'preset', state, district, city, ward_no, ward, badge))
-            conn.commit()
-            cursor.execute("SELECT * FROM users WHERE id = ?", (cursor.lastrowid,))
-            user = cursor.fetchone()
+        # Strict Sign Up Check: reject unregistered users and direct them to Sign Up
+        if not user:
+            conn.close()
+            return jsonify({
+                'error': 'Account not found! You must create an account in Sign Up before signing in.',
+                'requires_signup': True
+            }), 404
+
+        if not password:
+            conn.close()
+            return jsonify({'error': 'Password is required to sign in.'}), 400
+
+        stored_password = (user['password_hash'] or '').strip()
+        if password != stored_password:
+            conn.close()
+            return jsonify({'error': 'Incorrect password. Please check your password and try again.'}), 401
     elif role:
         cursor.execute("SELECT * FROM users WHERE role = ? LIMIT 1", (role,))
         user = cursor.fetchone()
+    else:
+        conn.close()
+        return jsonify({
+            'error': 'Please enter your registered mobile phone number or email address.',
+            'requires_signup': True
+        }), 400
 
     if not user:
-        cursor.execute("SELECT * FROM users ORDER BY id ASC LIMIT 1")
-        user = cursor.fetchone()
+        conn.close()
+        return jsonify({
+            'error': 'Account not found! Please sign up first.',
+            'requires_signup': True
+        }), 404
 
-    user_dict = dict(user) if user else {
-        'id': 1, 'name': 'Public Citizen', 'phone': '+91 98765 43210',
-        'role': 'citizen', 'state': 'Karnataka', 'district': 'Chikkaballapur',
-        'city': 'Chikkaballapur', 'ward_no': 'Ward 12',
-        'ward_name': 'BB Road - Shidlaghatta Circle Underpass Sump',
-        'house_no': '#14 Main Road', 'pincode': '562101'
-    }
+    user_dict = dict(user)
+    user_dict.pop('password_hash', None)
 
-    if user:
-        cursor.execute("UPDATE users SET last_login = CURRENT_TIMESTAMP WHERE id = ?", (user['id'],))
-        conn.commit()
+    cursor.execute("UPDATE users SET last_login = CURRENT_TIMESTAMP WHERE id = ?", (user['id'],))
+    conn.commit()
     conn.close()
 
     contact_display = user_dict.get('phone') or user_dict.get('email') or 'N/A'
@@ -1001,8 +1005,8 @@ def login_user():
 
     return jsonify({
         'status': 'success',
-        'is_existing_user': was_existing_user,
-        'message': f"Welcome back, {user_dict['name']}! Existing details retrieved for {contact_display}. Loaded saved location: {loc_summary}." if was_existing_user else f"Signed in successfully as {user_dict['name']}",
+        'is_existing_user': True,
+        'message': f"Welcome back, {user_dict['name']}! Signed in as {contact_display}. Loaded saved location: {loc_summary}.",
         'user': user_dict
     })
 

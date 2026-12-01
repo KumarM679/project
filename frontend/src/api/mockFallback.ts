@@ -306,6 +306,7 @@ export function getMockResponse<T>(url: string, options?: RequestInit): T | null
 
     const rawPhone = (body.phone || '').trim();
     const rawEmail = (body.email || '').trim();
+    const rawPassword = (body.password || '').trim();
     const cleanPhone = rawPhone.replace(/\D/g, '');
     const emailKey = rawEmail.toLowerCase();
     const existingRecord = Object.values(registry).find((u: any) => {
@@ -316,6 +317,12 @@ export function getMockResponse<T>(url: string, options?: RequestInit): T | null
     const registryKey = cleanPhone.length >= 7 ? cleanPhone : (emailKey || 'default');
     const isExisting = Boolean(existingRecord);
 
+    if (!isExisting && !rawPassword) {
+      const err: any = new Error('Please enter a password to create your account');
+      err.status = 400;
+      throw err;
+    }
+
     const mockUser = {
       ...(existingRecord || {}),
       id: existingRecord?.id || Math.floor(Math.random() * 900) + 100,
@@ -323,6 +330,7 @@ export function getMockResponse<T>(url: string, options?: RequestInit): T | null
       name: body.name || existingRecord?.name || (cleanPhone ? `Resident (${cleanPhone.slice(-4)})` : rawEmail.split('@')[0] || 'Citizen User'),
       phone: rawPhone || existingRecord?.phone || '',
       email: rawEmail || existingRecord?.email || '',
+      password_hash: rawPassword || existingRecord?.password_hash || '12345',
       state: body.state || existingRecord?.state || 'Karnataka',
       district: body.district || existingRecord?.district || 'Chikkaballapur',
       city: body.city || existingRecord?.city || 'Chikkaballapur',
@@ -360,6 +368,7 @@ export function getMockResponse<T>(url: string, options?: RequestInit): T | null
   if (url.includes('/api/auth/login') && method === 'POST') {
     const body = options?.body ? JSON.parse(options.body as string) : {};
     const identifier = (body.identifier || body.phone || body.email || '').trim();
+    const password = (body.password || '').trim();
     const isEmailIdent = identifier.includes('@');
     const clean = isEmailIdent ? '' : identifier.replace(/\D/g, '');
     const emailIdent = isEmailIdent ? identifier.toLowerCase() : (body.email || '').trim().toLowerCase();
@@ -375,13 +384,14 @@ export function getMockResponse<T>(url: string, options?: RequestInit): T | null
       return (clean && clean.length >= 7 && uPhone.endsWith(clean.slice(-10))) || (emailIdent && u.email && u.email.toLowerCase() === emailIdent);
     });
 
-    if (!savedUser && (identifier.includes('94480') || identifier.toLowerCase().includes('manjunath') || !identifier)) {
+    if (!savedUser && (identifier.includes('94480') || emailIdent === 'manjunath.gowda@gmail.com')) {
       savedUser = {
         id: 1,
         role: 'citizen',
         name: 'Manjunath Gowda',
         phone: '+91 94480 55501',
         email: 'manjunath.gowda@gmail.com',
+        password_hash: '12345',
         state: 'Karnataka',
         district: 'Chikkaballapur',
         city: 'Chikkaballapur',
@@ -399,30 +409,52 @@ export function getMockResponse<T>(url: string, options?: RequestInit): T | null
       };
     }
 
-    const isExisting = Boolean(savedUser);
+    if (!savedUser && (identifier.includes('9108314187') || emailIdent === 'mmkoushick@gmail.com')) {
+      savedUser = {
+        id: 7,
+        role: 'citizen',
+        name: 'Koushik Kumar',
+        phone: '9108314187',
+        email: 'mmkoushick@gmail.com',
+        password_hash: '12345',
+        state: 'Karnataka',
+        district: 'Bengaluru Urban',
+        city: 'Bengaluru',
+        ward: 'Ward 176',
+        ward_no: 'Ward 176',
+        ward_name: 'Outer Ring Road - Bellandur Ecospace Stretch',
+        house_no: '#14, Ground Floor, Shidlaghatta Main Road',
+        pincode: '560068',
+        address: 'Bengaluru Urban',
+        nearest_spot: 'Outer Ring Road - Bellandur Ecospace Stretch',
+        alerts_enabled: true,
+        sound_alerts_enabled: true,
+        sms_alerts_enabled: true,
+        isLoggedIn: true
+      };
+    }
 
-    const mockUser = savedUser || {
-      id: Math.floor(Math.random() * 900) + 100,
-      role: body.role || 'citizen',
-      name: body.name || (isEmailIdent ? identifier.split('@')[0] : `Resident (${clean.slice(-4) || '5501'})`),
-      phone: isEmailIdent ? (body.phone || '') : (body.phone || identifier || '+91 94480 55501'),
-      email: isEmailIdent ? identifier : (body.email || ''),
-      state: body.state || 'Karnataka',
-      district: body.district || 'Chikkaballapur',
-      city: body.city || 'Chikkaballapur',
-      ward: 'Ward 12',
-      ward_no: 'Ward 12',
-      ward_name: 'BB Road - Shidlaghatta Circle Underpass Sump',
-      house_no: '#14 Main Road',
-      pincode: '562101',
-      address: 'Near Shidlaghatta Circle Underpass Sump',
-      nearest_spot: 'BB Road - Shidlaghatta Circle Underpass Sump',
-      alerts_enabled: true,
-      sound_alerts_enabled: true,
-      sms_alerts_enabled: true,
-      isLoggedIn: true
-    };
+    // Strict Sign Up requirement: do NOT accept direct Sign In if not registered
+    if (!savedUser) {
+      const err: any = new Error('Account not found! You must complete Sign Up before signing in.');
+      err.status = 404;
+      err.requires_signup = true;
+      throw err;
+    }
 
+    if (!password) {
+      const err: any = new Error('Password is required to sign in.');
+      err.status = 400;
+      throw err;
+    }
+
+    if ((savedUser.password_hash || '12345') !== password) {
+      const err: any = new Error('Incorrect password. Please check your password and try again.');
+      err.status = 401;
+      throw err;
+    }
+
+    const mockUser = { ...savedUser, isLoggedIn: true };
     const registryKey = clean.length >= 7 ? clean : emailIdent;
     const contactDisplay = mockUser.phone || mockUser.email;
     try {
@@ -434,10 +466,8 @@ export function getMockResponse<T>(url: string, options?: RequestInit): T | null
 
     return {
       status: 'success',
-      is_existing_user: isExisting,
-      message: isExisting
-        ? `Welcome back, ${mockUser.name}! Existing details retrieved for ${contactDisplay}. Loaded saved location: ${mockUser.house_no} ${mockUser.ward_name}, ${mockUser.city}.`
-        : `Signed in successfully as ${mockUser.name}`,
+      is_existing_user: true,
+      message: `Welcome back, ${mockUser.name}! Signed in as ${contactDisplay}. Loaded saved location: ${mockUser.house_no} ${mockUser.ward_name}, ${mockUser.city}.`,
       user: mockUser
     } as unknown as T;
   }

@@ -25,6 +25,9 @@ import {
   ArrowLeft,
   Crosshair,
   Loader2,
+  Lock,
+  Eye,
+  EyeOff,
   Home,
   KeyRound,
   ShieldCheck,
@@ -44,8 +47,11 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onSuccess, onBack }) => {
   // Mode: 'signin' (Log In) vs 'signup' (Register with full location)
   const [authMode, setAuthMode] = useState<'signin' | 'signup'>('signin');
 
-  // Sign In State (Phone Number or Email only — no password required)
-  const [loginIdentifier, setLoginIdentifier] = useState(user.phone || user.email || '');
+  // Sign In State (Mobile Number or Email + Password)
+  const [loginIdentifier, setLoginIdentifier] = useState(user.isLoggedIn ? (user.phone || user.email || '') : '');
+  const [loginPassword, setLoginPassword] = useState('');
+  const [showLoginPassword, setShowLoginPassword] = useState(false);
+  const [signupRedirectNotice, setSignupRedirectNotice] = useState('');
 
   // Existing user detected hint
   const [existingUserHint, setExistingUserHint] = useState<any>(null);
@@ -84,10 +90,12 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onSuccess, onBack }) => {
 
   // Sign Up / Registration State
   const [name, setName] = useState(
-    user.name !== 'Public Resident / Commuter' && user.name !== 'Public Resident (Guest)' ? user.name : ''
+    user.isLoggedIn && user.name !== 'Public Resident / Commuter' && user.name !== 'Public Resident (Guest)' ? user.name : ''
   );
-  const [phone, setPhone] = useState(user.phone || '');
-  const [email, setEmail] = useState(user.email || '');
+  const [phone, setPhone] = useState(user.isLoggedIn ? (user.phone || '') : '');
+  const [email, setEmail] = useState(user.isLoggedIn ? (user.email || '') : '');
+  const [password, setPassword] = useState('');
+  const [showSignupPassword, setShowSignupPassword] = useState(false);
 
   // Detailed Location State
   const [city, setCity] = useState(user.city || 'Chikkaballapur');
@@ -178,12 +186,14 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onSuccess, onBack }) => {
     );
   };
 
-  // Sign In / Log In Handler (Passwordless: Phone Number or Email Only)
+  // Sign In / Log In Handler (Requires Registered Phone/Email + Password; Redirects unregistered users to Sign Up)
   const handleSignIn = async (e: React.FormEvent) => {
     e.preventDefault();
     const cleanIdent = loginIdentifier.trim();
+    const cleanPassword = loginPassword.trim();
+
     if (!cleanIdent) {
-      addToast('Please enter your Mobile Phone Number or Email Address', 'error');
+      addToast('Please enter your Registered Mobile Number or Email Address', 'error');
       return;
     }
 
@@ -194,7 +204,12 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onSuccess, onBack }) => {
         return;
       }
     } else if (cleanIdent.replace(/\D/g, '').length < 8) {
-      addToast('Please enter a valid Mobile Phone Number (at least 8 digits) or Email Address', 'error');
+      addToast('Please enter a valid Mobile Number (at least 8 digits) or Email Address', 'error');
+      return;
+    }
+
+    if (!cleanPassword) {
+      addToast('Please enter your Password to sign in', 'error');
       return;
     }
 
@@ -203,9 +218,11 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onSuccess, onBack }) => {
       const res = await api.loginUser({
         identifier: cleanIdent,
         phone: isEmail ? undefined : cleanIdent,
-        email: isEmail ? cleanIdent : undefined
+        email: isEmail ? cleanIdent : undefined,
+        password: cleanPassword
       });
 
+      setSignupRedirectNotice('');
       loginUserSession(res.user);
 
       // Silently initialize live location coordinates without blasting alarm or sound
@@ -214,27 +231,41 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onSuccess, onBack }) => {
 
       setMuteAllAudio(false);
 
-      if (res.is_existing_user) {
-        addToast(
-          `🔔 Existing Account Verified! Welcome back, ${res.user.name}. Loaded saved location: ${res.user.house_no ? res.user.house_no + ', ' : ''}${res.user.ward_name || res.user.ward}, ${res.user.city} (${res.user.pincode || ''}).`,
-          'info'
-        );
-      } else {
-        addToast(`Signed in successfully as ${res.user.name}!`, 'success');
-      }
+      addToast(
+        `🔔 Existing Account Verified! Welcome back, ${res.user.name}. Loaded saved location: ${res.user.house_no ? res.user.house_no + ', ' : ''}${res.user.ward_name || res.user.ward}, ${res.user.city} (${res.user.pincode || ''}).`,
+        'success'
+      );
       onSuccess();
     } catch (err: any) {
-      addToast(err.message || 'Sign in failed. Please check your phone number or email.', 'error');
+      if (err?.requires_signup || err?.status === 404) {
+        // Strict rule: User did NOT sign up yet -> do NOT accept direct Sign In, send user to Sign Up page!
+        if (isEmail) {
+          setEmail(cleanIdent);
+        } else {
+          setPhone(cleanIdent);
+        }
+        if (cleanPassword) {
+          setPassword(cleanPassword);
+        }
+        setSignupRedirectNotice(
+          `No registered account found for "${cleanIdent}". Direct sign-in is not permitted — please complete Sign Up first.`
+        );
+        setAuthMode('signup');
+        addToast('⚠️ Account not found! Direct sign-in blocked — redirecting you to the Sign Up page.', 'warning');
+      } else {
+        addToast(err.message || 'Sign in failed. Please check your phone/email and password.', 'error');
+      }
     } finally {
       setIsLoading(false);
     }
   };
 
-  // Sign Up / Registration Handler (Phone Number or Email + Location Details)
+  // Sign Up / Registration Handler (Phone Number or Email + Password + Location Details)
   const handleSignUp = async (e: React.FormEvent) => {
     e.preventDefault();
     const cleanPhone = phone.trim();
     const cleanEmail = email.trim();
+    const cleanPassword = password.trim();
     const hasValidPhone = cleanPhone.replace(/\D/g, '').length >= 8;
     const hasValidEmail = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail);
 
@@ -248,6 +279,10 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onSuccess, onBack }) => {
     }
     if (cleanEmail && !hasValidEmail) {
       addToast('Please enter a valid email address', 'error');
+      return;
+    }
+    if (!cleanPassword || cleanPassword.length < 4) {
+      addToast('Please create a Password (minimum 4 characters)', 'error');
       return;
     }
 
@@ -264,6 +299,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onSuccess, onBack }) => {
         name: resolvedName,
         phone: cleanPhone,
         email: cleanEmail,
+        password: cleanPassword,
         role: 'citizen',
         state: state.trim() || 'Karnataka',
         district: district.trim() || city,
@@ -280,6 +316,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onSuccess, onBack }) => {
         sms_alerts_enabled: smsAlerts
       });
 
+      setSignupRedirectNotice('');
       loginUserSession(res.user);
 
       // Silently arm live location without triggering sirens on registration
@@ -293,7 +330,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onSuccess, onBack }) => {
         );
       } else {
         addToast(
-          `Registered successfully! Alert telemetry active for ${houseNo ? houseNo + ', ' : ''}${city} (${pincode}).`,
+          `Account created & registered successfully! Alert telemetry active for ${houseNo ? houseNo + ', ' : ''}${city} (${pincode}).`,
           'success'
         );
       }
@@ -407,7 +444,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onSuccess, onBack }) => {
             <div className="p-3.5 rounded-xl bg-blue-50 border border-blue-200 text-xs text-blue-950 flex items-start gap-2.5 shadow-2xs">
               <ShieldCheck className="w-4 h-4 text-blue-600 flex-shrink-0 mt-0.5" />
               <div className="leading-relaxed">
-                <strong>Registered Device Access:</strong> Sign in with your registered mobile phone number or email to arm your device with live siren telemetry and receive notifications for your local ward.
+                <strong>Registered User Sign In:</strong> Enter your registered <strong>Mobile Number or Email</strong> and <strong>Password</strong>. New users must complete Sign Up first before signing in.
               </div>
             </div>
 
@@ -416,9 +453,9 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onSuccess, onBack }) => {
                 <label className="block text-xs font-bold text-slate-700 mb-1 flex items-center justify-between">
                   <span className="flex items-center gap-1.5">
                     <Phone className="w-3.5 h-3.5 text-blue-600" />
-                    Phone Number or Email Address <span className="text-rose-500">*</span>
+                    Mobile Number or Email <span className="text-rose-500">*</span>
                   </span>
-                  {isLookingUp && <span className="text-[10px] text-blue-600 font-medium">Checking profile...</span>}
+                  {isLookingUp && <span className="text-[10px] text-blue-600 font-medium">Checking account...</span>}
                 </label>
                 <div className="relative">
                   <input
@@ -429,7 +466,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onSuccess, onBack }) => {
                       setLoginIdentifier(e.target.value);
                       handleLookupIdentifier(e.target.value);
                     }}
-                    placeholder="e.g. +91 94480 55501 or citizen@example.com"
+                    placeholder="e.g. 9108314187 or citizen@example.com"
                     className="w-full text-xs px-3.5 py-2.5 rounded-xl border border-slate-300 focus:outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500 font-semibold text-slate-900 bg-white"
                   />
                 </div>
@@ -447,7 +484,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onSuccess, onBack }) => {
                       </span>
                     </div>
                     <p className="text-xs text-teal-800 leading-snug">
-                      Welcome back, <strong>{existingUserHint.name}</strong>! Loaded your saved location:{' '}
+                      Welcome back, <strong>{existingUserHint.name}</strong>! Enter your password below to sign in to{' '}
                       <strong>
                         {existingUserHint.house_no ? existingUserHint.house_no + ', ' : ''}
                         {existingUserHint.ward_name || existingUserHint.ward}, {existingUserHint.city} ({existingUserHint.pincode || ''})
@@ -455,10 +492,31 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onSuccess, onBack }) => {
                     </p>
                   </div>
                 )}
+              </div>
 
-                <p className="text-[11px] text-slate-500 mt-1">
-                  Enter only your mobile phone number or email address — no password needed.
-                </p>
+              <div>
+                <label className="block text-xs font-bold text-slate-700 mb-1 flex items-center gap-1.5">
+                  <Lock className="w-3.5 h-3.5 text-blue-600" />
+                  Password <span className="text-rose-500">*</span>
+                </label>
+                <div className="relative">
+                  <input
+                    type={showLoginPassword ? 'text' : 'password'}
+                    required
+                    value={loginPassword}
+                    onChange={(e) => setLoginPassword(e.target.value)}
+                    placeholder="Enter your account password"
+                    className="w-full text-xs px-3.5 py-2.5 pr-10 rounded-xl border border-slate-300 focus:outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500 font-semibold text-slate-900 bg-white"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowLoginPassword(!showLoginPassword)}
+                    className="absolute right-3 top-2.5 text-slate-400 hover:text-slate-600 cursor-pointer"
+                    title={showLoginPassword ? 'Hide password' : 'Show password'}
+                  >
+                    {showLoginPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                  </button>
+                </div>
               </div>
             </div>
 
@@ -476,10 +534,13 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onSuccess, onBack }) => {
               <div className="text-center">
                 <button
                   type="button"
-                  onClick={() => setAuthMode('signup')}
+                  onClick={() => {
+                    setSignupRedirectNotice('');
+                    setAuthMode('signup');
+                  }}
                   className="text-xs font-bold text-blue-600 hover:text-blue-800 hover:underline cursor-pointer"
                 >
-                  New Resident in this City? Create Account with Full Location Details →
+                  New Resident in this City? Sign Up here first →
                 </button>
               </div>
             </div>
@@ -491,10 +552,20 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onSuccess, onBack }) => {
         {/* ========================================================================= */}
         {authMode === 'signup' && (
           <form onSubmit={handleSignUp} className="p-6 space-y-4">
+            {signupRedirectNotice && (
+              <div className="p-3.5 rounded-xl bg-amber-50 border-2 border-amber-400 text-amber-950 text-xs flex items-start gap-2.5 shadow-sm">
+                <AlertOctagon className="w-4 h-4 text-amber-600 flex-shrink-0 mt-0.5" />
+                <div className="flex-1">
+                  <strong className="block text-amber-900">Sign Up Required Before Sign In</strong>
+                  <p className="text-amber-800 mt-0.5">{signupRedirectNotice}</p>
+                </div>
+              </div>
+            )}
+
             <div className="p-3.5 rounded-xl bg-blue-50 border border-blue-200 text-xs text-blue-950 flex items-start gap-2.5 shadow-2xs">
               <Radio className="w-4 h-4 text-blue-600 flex-shrink-0 mt-0.5 animate-pulse" />
               <div className="leading-relaxed">
-                <strong>Full Location Verification:</strong> Provide your exact State, District, City, Ward No, House No, and PIN Code so the hydrological telemetry engine can arm precise, audible flood alerts for your exact residence.
+                <strong>Create Resident Account:</strong> Register with your Mobile Number or Email, set a Password, and verify your residence location for live flood alerts.
               </div>
             </div>
 
@@ -503,10 +574,10 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onSuccess, onBack }) => {
               <div className="flex items-center justify-between flex-wrap gap-1">
                 <span className="text-[11px] font-black text-slate-800 uppercase tracking-wider flex items-center gap-1.5">
                   <User className="w-3.5 h-3.5 text-blue-600" />
-                  1. Sign Up with Phone Number or Email (No Password Required)
+                  1. Sign Up Credentials (Mobile / Email & Password)
                 </span>
                 <span className="text-[10px] font-semibold text-blue-700 bg-blue-50 px-2 py-0.5 rounded-full border border-blue-200">
-                  Enter Phone OR Email
+                  Phone or Email + Password
                 </span>
               </div>
 
@@ -548,7 +619,31 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onSuccess, onBack }) => {
                   />
                 </div>
 
-                <div className="sm:col-span-2">
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 mb-1 flex items-center gap-1">
+                    <Lock className="w-3.5 h-3.5 text-blue-600" />
+                    Create Password <span className="text-rose-500">*</span>
+                  </label>
+                  <div className="relative">
+                    <input
+                      type={showSignupPassword ? 'text' : 'password'}
+                      required
+                      value={password}
+                      onChange={(e) => setPassword(e.target.value)}
+                      placeholder="Set password (min 4 chars)"
+                      className="w-full text-xs px-3 py-2 pr-9 rounded-lg border border-slate-300 focus:outline-none focus:border-blue-500 font-semibold text-slate-900 bg-white"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowSignupPassword(!showSignupPassword)}
+                      className="absolute right-2.5 top-2 text-slate-400 hover:text-slate-600 cursor-pointer"
+                    >
+                      {showSignupPassword ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
+                    </button>
+                  </div>
+                </div>
+
+                <div>
                   <label className="block text-xs font-bold text-slate-700 mb-1">
                     Full Name (Optional)
                   </label>

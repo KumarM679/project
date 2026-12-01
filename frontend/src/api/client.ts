@@ -64,7 +64,19 @@ async function fetchJson<T>(path: string, options?: RequestInit): Promise<T> {
     if (response.ok) {
       return await response.json();
     }
-  } catch {
+
+    const contentType = response.headers.get('content-type') || '';
+    if (contentType.includes('application/json') && response.status < 500) {
+      const errData = await response.json().catch(() => ({}));
+      const err: any = new Error(errData.error || errData.message || `Request failed (${response.status})`);
+      err.status = response.status;
+      err.requires_signup = Boolean(errData.requires_signup);
+      throw err;
+    }
+  } catch (err: any) {
+    if (err?.status && err.status < 500) {
+      throw err;
+    }
     // Network or server unreachable (e.g. static GitHub Pages hosting)
   }
 
