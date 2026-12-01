@@ -7,27 +7,16 @@ import {
   AlertTriangle,
   Radio,
   MapPin,
-  Send,
   PhoneCall,
   CheckCircle2,
   ThumbsUp,
   Camera,
   PlusCircle,
   HelpCircle,
-  Clock,
-  Compass,
-  ArrowRight,
   ShieldCheck,
-  Building,
-  UserCheck,
   Droplets,
-  CloudRain,
-  Eye,
-  Filter,
   Megaphone,
-  Bell,
   Truck,
-  Wrench,
   Navigation
 } from 'lucide-react';
 import { playDeviceAlertTone } from '../utils/soundAlert';
@@ -61,7 +50,6 @@ export const PublicPortalPage: React.FC<PublicPortalPageProps> = ({ onSwitchToEO
     station: 'IMD / Municipal Automated Weather Station',
     forecast: 52.0
   });
-  const [loading, setLoading] = useState(true);
   const [severityFilter, setSeverityFilter] = useState('all');
 
   // Spotlight alert selected for the dedicated Emergency Advisory section
@@ -83,7 +71,6 @@ export const PublicPortalPage: React.FC<PublicPortalPageProps> = ({ onSwitchToEO
 
   useEffect(() => {
     let isMounted = true;
-    setLoading(true);
 
     Promise.all([
       api.getAlerts({ city: activeCity }),
@@ -124,13 +111,10 @@ export const PublicPortalPage: React.FC<PublicPortalPageProps> = ({ onSwitchToEO
               setSpotlightAlertId(fetchedAlerts[0].id);
             }
           }
-
-          setLoading(false);
         }
       })
       .catch((err) => {
         console.error('Public portal fetch error:', err);
-        if (isMounted) setLoading(false);
       });
 
     return () => {

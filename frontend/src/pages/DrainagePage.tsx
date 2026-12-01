@@ -1,20 +1,13 @@
 import React, { useEffect, useState } from 'react';
 import { useApp } from '../context/AppContext';
 import { api } from '../api/client';
-import { DrainageRecord, Street } from '../types';
+import { DrainageRecord } from '../types';
 import {
-  Layers,
   PlusCircle,
   Search,
   Filter,
   Edit2,
-  Trash2,
-  AlertTriangle,
-  CheckCircle,
-  Clock,
-  Wrench,
-  Calendar,
-  ExternalLink
+  Trash2
 } from 'lucide-react';
 
 interface DrainagePageProps {
@@ -30,24 +23,20 @@ export const DrainagePage: React.FC<DrainagePageProps> = ({
   const [records, setRecords] = useState<DrainageRecord[]>([]);
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('all');
-  const [loading, setLoading] = useState(true);
   const [deletingId, setDeletingId] = useState<number | null>(null);
 
   useEffect(() => {
     let isMounted = true;
-    setLoading(true);
 
     api
       .getDrainage({ city: activeCity, search, status: statusFilter })
       .then((data) => {
         if (isMounted) {
           setRecords(data.drainage_records);
-          setLoading(false);
         }
       })
       .catch((err) => {
         console.error('Drainage load error:', err);
-        if (isMounted) setLoading(false);
       });
 
     return () => {

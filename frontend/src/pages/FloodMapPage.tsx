@@ -12,8 +12,8 @@ interface FloodMapPageProps {
   onNavigateToRisk: (streetId: number) => void;
 }
 
-export const FloodMapPage: React.FC<FloodMapPageProps> = ({ onNavigateToRisk }) => {
-  const { activeCity, refreshTrigger, liveLocation, proximityThresholdKm, isLiveTrackingActive } = useApp();
+export const FloodMapPage: React.FC<FloodMapPageProps> = () => {
+  const { activeCity, refreshTrigger, liveLocation, proximityThresholdKm } = useApp();
   const mapContainerRef = useRef<HTMLDivElement>(null);
   const mapInstanceRef = useRef<L.Map | null>(null);
   const markersLayerRef = useRef<L.LayerGroup | null>(null);
@@ -21,7 +21,6 @@ export const FloodMapPage: React.FC<FloodMapPageProps> = ({ onNavigateToRisk }) 
   const [streets, setStreets] = useState<Street[]>([]);
   const [drainageList, setDrainageList] = useState<DrainageRecord[]>([]);
   const [citizenReports, setCitizenReports] = useState<CitizenReport[]>([]);
-  const [loading, setLoading] = useState(true);
 
   // Layer filter toggles
   const [showStreets, setShowStreets] = useState(true);
@@ -46,7 +45,6 @@ export const FloodMapPage: React.FC<FloodMapPageProps> = ({ onNavigateToRisk }) 
   // Load Data
   useEffect(() => {
     let isMounted = true;
-    setLoading(true);
 
     Promise.all([
       api.getStreets({ city: activeCity }),
@@ -58,12 +56,10 @@ export const FloodMapPage: React.FC<FloodMapPageProps> = ({ onNavigateToRisk }) 
           setStreets(streetRes.streets);
           setDrainageList(drainRes.drainage_records);
           setCitizenReports(repRes.reports);
-          setLoading(false);
         }
       })
       .catch((err) => {
         console.error('Map data fetch error:', err);
-        if (isMounted) setLoading(false);
       });
 
     return () => {

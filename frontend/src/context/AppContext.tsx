@@ -4,11 +4,9 @@ import { api } from '../api/client';
 import {
   findNearestMonitoredPlace,
   getPlacesForZone,
-  MonitoredPlace,
-  evaluateLocationGeofence,
-  MAX_OPERATIONAL_RADIUS_KM
+  evaluateLocationGeofence
 } from '../utils/operationalZones';
-import { playDeviceAlertTone, stopDeviceAlertTone, triggerDeviceNotification, playAreaAlert } from '../utils/soundAlert';
+import { playDeviceAlertTone, stopDeviceAlertTone, triggerDeviceNotification } from '../utils/soundAlert';
 
 export interface ToastMessage {
   id: string;

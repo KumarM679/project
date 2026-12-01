@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
-import { getBackendBaseUrl, setBackendBaseUrl, api } from '../api/client';
-import { Server, CheckCircle2, AlertTriangle, ExternalLink, X } from 'lucide-react';
+import { getBackendBaseUrl, setBackendBaseUrl } from '../api/client';
+import { Server, CheckCircle2, AlertTriangle, X } from 'lucide-react';
 
 interface BackendModalProps {
   isOpen: boolean;

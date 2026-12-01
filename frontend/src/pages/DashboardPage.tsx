@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { useApp } from '../context/AppContext';
 import { api } from '../api/client';
-import { DashboardStats, Street } from '../types';
+import { DashboardStats } from '../types';
 import { RiskBadge } from '../components/RiskBadge';
 import {
   CloudRain,
@@ -10,14 +10,8 @@ import {
   Layers,
   BellRing,
   ArrowUpRight,
-  TrendingUp,
-  Activity,
   Truck,
-  Droplet,
-  Users,
-  CheckCircle,
   Clock,
-  Sparkles,
   ExternalLink
 } from 'lucide-react';
 import { EOCTacticalPanel } from '../components/EOCTacticalPanel';
@@ -31,7 +25,7 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
   onNavigate,
   onOpenDrainageModal,
 }) => {
-  const { activeCity, refreshTrigger, addToast, portal } = useApp();
+  const { activeCity, refreshTrigger, portal } = useApp();
   const [stats, setStats] = useState<DashboardStats | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);

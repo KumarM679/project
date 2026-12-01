@@ -5,19 +5,13 @@ import { FloodAlert } from '../types';
 import { RiskBadge } from '../components/RiskBadge';
 import {
   BellRing,
-  RefreshCw,
-  Filter,
   CheckCircle2,
-  Clock,
   ShieldAlert,
   Send,
   MessageSquare,
   AlertTriangle,
   Radio,
-  FileCheck2,
-  Share2,
   Megaphone,
-  PlusCircle,
   Volume2,
   VolumeX,
   Smartphone,
@@ -35,16 +29,12 @@ export const AlertsPage: React.FC = () => {
     user,
     setAuthModalOpen,
     reportedFloodLocation,
-    setReportedFloodLocation,
     dispatchSmsAlertToUserPhone,
-    isDispatchingSms,
-    setIsSmsReceiptModalOpen,
-    setSelectedSmsReceipt
+    isDispatchingSms
   } = useApp();
   const [alerts, setAlerts] = useState<FloodAlert[]>([]);
   const [severityFilter, setSeverityFilter] = useState('all');
   const [statusFilter, setStatusFilter] = useState('all');
-  const [loading, setLoading] = useState(true);
   const [isGenerating, setIsGenerating] = useState(false);
   const [previewAlert, setPreviewAlert] = useState<FloodAlert | null>(null);
   const [isSirenActive, setIsSirenActive] = useState(false);
@@ -62,19 +52,16 @@ export const AlertsPage: React.FC = () => {
 
   useEffect(() => {
     let isMounted = true;
-    setLoading(true);
 
     api
       .getAlerts({ city: activeCity, severity: severityFilter, status: statusFilter })
       .then((data) => {
         if (isMounted) {
           setAlerts(data.alerts);
-          setLoading(false);
         }
       })
       .catch((err) => {
         console.error('Alerts load error:', err);
-        if (isMounted) setLoading(false);
       });
 
     return () => {

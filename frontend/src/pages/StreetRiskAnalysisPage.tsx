@@ -4,18 +4,13 @@ import { api } from '../api/client';
 import { Street } from '../types';
 import { RiskBadge } from '../components/RiskBadge';
 import {
-  Activity,
   Search,
   Filter,
-  Layers,
-  CloudRain,
   ChevronDown,
   ChevronUp,
   AlertTriangle,
   Info,
-  CheckCircle,
-  BarChart,
-  HelpCircle
+  BarChart
 } from 'lucide-react';
 
 interface StreetRiskAnalysisPageProps {
@@ -28,12 +23,9 @@ export const StreetRiskAnalysisPage: React.FC<StreetRiskAnalysisPageProps> = ({ 
   const [search, setSearch] = useState('');
   const [riskFilter, setRiskFilter] = useState('all');
   const [expandedId, setExpandedId] = useState<number | null>(initialStreetId || null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     let isMounted = true;
-    setLoading(true);
 
     api
       .getStreets({ city: activeCity, search, risk: riskFilter })
@@ -45,14 +37,10 @@ export const StreetRiskAnalysisPage: React.FC<StreetRiskAnalysisPageProps> = ({ 
           } else if (!expandedId && data.streets.length > 0) {
             setExpandedId(data.streets[0].id);
           }
-          setError(null);
         }
       })
       .catch((err) => {
-        if (isMounted) setError(err.message || 'Failed to load street risk analysis');
-      })
-      .finally(() => {
-        if (isMounted) setLoading(false);
+        console.error('Street risk fetch error:', err);
       });
 
     return () => {

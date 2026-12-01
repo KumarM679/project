@@ -115,6 +115,31 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onSuccess, onBack }) => {
   const [isLoading, setIsLoading] = useState(false);
   const [isLocating, setIsLocating] = useState(false);
   const [isBackendModalOpen, setIsBackendModalOpen] = useState(false);
+  const [backendOnline, setBackendOnline] = useState<boolean>(false);
+
+  // Check real Python backend connectivity (works cleanly on localhost, tunnel, and GitHub Pages)
+  useEffect(() => {
+    let active = true;
+    const base = getBackendBaseUrl();
+    const healthUrl = `${base}/api/health`;
+    fetch(healthUrl)
+      .then(async (res) => {
+        if (!res.ok) return false;
+        const ct = res.headers.get('content-type') || '';
+        if (!ct.includes('application/json')) return false;
+        const data = await res.json();
+        return data?.status === 'healthy';
+      })
+      .then((ok) => {
+        if (active) setBackendOnline(ok);
+      })
+      .catch(() => {
+        if (active) setBackendOnline(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [isBackendModalOpen]);
 
   // Strictly mute and silence all audio while on the login page
   useEffect(() => {
@@ -885,8 +910,8 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onSuccess, onBack }) => {
         {/* Footer info & live backend connector */}
         <div className="bg-slate-50 border-t border-slate-200/80 px-6 py-3 flex items-center justify-between text-xs text-slate-500">
           <span className="flex items-center gap-1.5 font-medium">
-            <span className={`w-2 h-2 rounded-full ${getBackendBaseUrl() ? 'bg-emerald-500' : 'bg-amber-500'}`} />
-            {getBackendBaseUrl() ? 'Live Python Backend Connected' : 'Running in In-Browser Demo Mode'}
+            <span className={`w-2 h-2 rounded-full ${backendOnline ? 'bg-emerald-500 animate-pulse' : 'bg-amber-500'}`} />
+            {backendOnline ? 'Live Python Backend Connected' : 'Running in In-Browser Demo Mode'}
           </span>
           <button
             type="button"

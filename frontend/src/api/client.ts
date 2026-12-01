@@ -13,13 +13,18 @@ import {
 } from '../types';
 import { getMockResponse } from './mockFallback';
 
-export const DEFAULT_LIVE_BACKEND_URL = 'https://dual-forgot-permanent-ethics.trycloudflare.com';
+export const DEFAULT_LIVE_BACKEND_URL = 'https://iso-hierarchy-symptoms-sierra.trycloudflare.com';
 
 export function getBackendBaseUrl(): string {
   if (typeof window !== 'undefined') {
     const custom = localStorage.getItem('jaldrishti_backend_url');
     if (custom) {
-      return custom.replace(/\/+$/, '');
+      const clean = custom.replace(/\/+$/, '');
+      if (clean === 'https://dual-forgot-permanent-ethics.trycloudflare.com') {
+        localStorage.removeItem('jaldrishti_backend_url');
+      } else {
+        return clean;
+      }
     }
     // Automatically connect to live Python backend when running on GitHub Pages
     if (window.location.hostname.includes('github.io')) {
@@ -53,8 +58,14 @@ const API_BASE = '/api';
 async function fetchJson<T>(path: string, options?: RequestInit): Promise<T> {
   const fullUrl = resolveUrl(path);
   try {
+    const timeoutSignal =
+      !options?.signal && typeof AbortSignal !== 'undefined' && typeof (AbortSignal as any).timeout === 'function'
+        ? (AbortSignal as any).timeout(5000)
+        : options?.signal;
+
     const response = await fetch(fullUrl, {
       ...options,
+      ...(timeoutSignal ? { signal: timeoutSignal } : {}),
       headers: {
         'Content-Type': 'application/json',
         ...options?.headers,
@@ -268,13 +279,13 @@ export const api = {
     const q = new URLSearchParams();
     if (streetId) q.set('street_id', streetId.toString());
     if (city) q.set('city', city);
-    return `${API_BASE}/analytics/location-report/pdf?${q.toString()}`;
+    return resolveUrl(`${API_BASE}/analytics/location-report/pdf?${q.toString()}`);
   },
 
   getExcelExportUrl: (city?: string) => {
     const q = new URLSearchParams();
     if (city && city !== 'All Cities') q.set('city', city);
-    return `${API_BASE}/analytics/export-excel?${q.toString()}`;
+    return resolveUrl(`${API_BASE}/analytics/export-excel?${q.toString()}`);
   },
 
   // Activity Logs

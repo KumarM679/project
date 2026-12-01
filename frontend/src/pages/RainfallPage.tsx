@@ -3,16 +3,9 @@ import { useApp } from '../context/AppContext';
 import { api } from '../api/client';
 import { RainfallReading } from '../types';
 import {
-  CloudRain,
   Radio,
-  Clock,
   TrendingUp,
-  AlertCircle,
-  Activity,
-  Droplets,
-  Calendar,
-  Layers,
-  ArrowUpRight
+  Droplets
 } from 'lucide-react';
 
 export const RainfallPage: React.FC = () => {
@@ -21,12 +14,10 @@ export const RainfallPage: React.FC = () => {
   const [hourlyTrends, setHourlyTrends] = useState<{ time: string; intensity_mm_hr: number; is_forecast: boolean }[]>([]);
   const [summary, setSummary] = useState<any>(null);
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
   const [selectedStation, setSelectedStation] = useState<RainfallReading | null>(null);
 
   useEffect(() => {
     let isMounted = true;
-    setLoading(true);
 
     api
       .getRainfall(activeCity)
@@ -36,11 +27,10 @@ export const RainfallPage: React.FC = () => {
           setHourlyTrends(data.hourly_trends);
           setSummary(data.summary);
           if (data.readings.length > 0) setSelectedStation(data.readings[0]);
-          setError(null);
         }
       })
       .catch((err) => {
-        if (isMounted) setError(err.message || 'Failed to load rainfall data');
+        console.error('Rainfall load error:', err);
       })
       .finally(() => {
         if (isMounted) setLoading(false);

@@ -1,30 +1,19 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState } from 'react';
 import { useApp } from '../context/AppContext';
 import { api } from '../api/client';
 import {
   ShieldAlert,
-  Radio,
   Zap,
   Truck,
-  AlertTriangle,
   Volume2,
   VolumeX,
-  PhoneCall,
   Send,
-  CheckCircle2,
   Clock,
   LifeBuoy,
   Lock,
   Unlock,
   Wifi,
   Waves,
-  RefreshCw,
-  PlusCircle,
-  Sparkles,
-  Compass,
-  Building,
-  Activity,
-  Layers,
   ChevronRight
 } from 'lucide-react';
 import { playDeviceAlertTone, stopDeviceAlertTone } from '../utils/soundAlert';
@@ -58,7 +47,7 @@ interface TacticalDirective {
 export const EOCTacticalPanel: React.FC<{
   compact?: boolean;
   onNavigate?: (tab: string, id?: number) => void;
-}> = ({ compact = false, onNavigate }) => {
+}> = ({ onNavigate }) => {
   const { activeCity, addToast, triggerRefresh, user } = useApp();
 
   // DEFCON / Readiness Level (1 = Disaster Emergency, 4 = Normal Surveillance)

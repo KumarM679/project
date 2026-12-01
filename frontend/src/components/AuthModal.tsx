@@ -1,7 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { useApp } from '../context/AppContext';
 import { api } from '../api/client';
-import { playDeviceAlertTone, triggerDeviceNotification } from '../utils/soundAlert';
 import {
   OPERATIONAL_ZONES,
   getPlacesForZone,
@@ -13,11 +12,9 @@ import {
   User,
   Smartphone,
   Volume2,
-  BellRing,
   MapPin,
   Building2,
   X,
-  Radio,
   ArrowRight,
   Phone,
   Mail,
@@ -55,7 +52,6 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose }) => {
 
   // Alert preferences
   const [soundAlerts, setSoundAlerts] = useState(user.sound_alerts_enabled !== false);
-  const [pushAlerts, setPushAlerts] = useState(true);
   const [smsAlerts, setSmsAlerts] = useState(user.sms_alerts_enabled !== false);
 
   const [isLoading, setIsLoading] = useState(false);

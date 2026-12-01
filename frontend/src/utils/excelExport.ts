@@ -41,8 +41,9 @@ export async function downloadMultiCityExcelSheet(selectedCity: string = 'All Ci
   try {
     const backendUrl = api.getExcelExportUrl(isAllCities ? undefined : selectedCity);
     const response = await fetch(backendUrl);
+    const contentType = response.headers.get('content-type') || '';
 
-    if (response.ok) {
+    if (response.ok && !contentType.includes('text/html')) {
       const blob = await response.blob();
       const blobUrl = window.URL.createObjectURL(blob);
       const link = document.createElement('a');
