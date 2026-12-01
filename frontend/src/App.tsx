@@ -33,6 +33,7 @@ export const App: React.FC = () => {
     setAuthModalOpen
   } = useApp();
   const [currentTab, setCurrentTab] = useState<string>('dashboard');
+  const [isSidebarOpen, setIsSidebarOpen] = useState<boolean>(true);
   const [activeAlertsCount, setActiveAlertsCount] = useState<number>(0);
   const [streetsList, setStreetsList] = useState<Street[]>([]);
 
@@ -134,6 +135,8 @@ export const App: React.FC = () => {
           setCurrentTab(tab);
         }}
         activeAlertsCount={activeAlertsCount}
+        isOpen={isSidebarOpen}
+        onToggle={() => setIsSidebarOpen((prev) => !prev)}
       />
 
       {/* Main Content Area */}
@@ -145,6 +148,8 @@ export const App: React.FC = () => {
             setEditDrainageRecord(null);
             setIsDrainageModalOpen(true);
           }}
+          isSidebarOpen={isSidebarOpen}
+          onToggleSidebar={() => setIsSidebarOpen((prev) => !prev)}
         />
 
         {/* Emergency Alert Allocated to Connected Public User Device - DISPLAYED ON DASHBOARD ONLY */}

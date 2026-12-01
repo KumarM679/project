@@ -466,7 +466,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onSuccess, onBack }) => {
                       setLoginIdentifier(e.target.value);
                       handleLookupIdentifier(e.target.value);
                     }}
-                    placeholder="e.g. 9108314187 or citizen@example.com"
+                    placeholder="e.g. +91 98765 43210 or citizen@example.com"
                     className="w-full text-xs px-3.5 py-2.5 rounded-xl border border-slate-300 focus:outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500 font-semibold text-slate-900 bg-white"
                   />
                 </div>
@@ -597,7 +597,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onSuccess, onBack }) => {
                       setPhone(e.target.value);
                       handleLookupIdentifier(e.target.value);
                     }}
-                    placeholder="+91 94480 55501"
+                    placeholder="+91 98765 43210"
                     className="w-full text-xs px-3 py-2 rounded-lg border border-slate-300 focus:outline-none focus:border-blue-500 font-semibold text-slate-900 bg-white"
                   />
                 </div>

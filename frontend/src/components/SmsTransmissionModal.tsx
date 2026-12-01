@@ -189,7 +189,7 @@ export const SmsTransmissionModal: React.FC = () => {
                     required
                     value={customPhone}
                     onChange={(e) => setCustomPhone(e.target.value)}
-                    placeholder="+91 94480 55501"
+                    placeholder="+91 98765 43210"
                     className="w-full text-xs px-3 py-2 rounded-lg border border-slate-300 focus:outline-none focus:border-blue-500 font-semibold font-mono text-slate-900 bg-white"
                   />
                   <span className="text-[10px] text-slate-500 mt-0.5 block">

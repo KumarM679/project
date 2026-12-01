@@ -18,7 +18,8 @@ import {
   Users,
   Smartphone,
   UserCheck,
-  LogOut
+  LogOut,
+  Menu
 } from 'lucide-react';
 import { UserRole } from '../types';
 
@@ -26,12 +27,16 @@ interface SidebarProps {
   currentTab: string;
   setCurrentTab: (tab: string) => void;
   activeAlertsCount: number;
+  isOpen: boolean;
+  onToggle: () => void;
 }
 
 export const Sidebar: React.FC<SidebarProps> = ({
   currentTab,
   setCurrentTab,
   activeAlertsCount,
+  isOpen,
+  onToggle,
 }) => {
   const { activeCity, setActiveCity, user, setUserRole, portal, setPortal, setAuthModalOpen, logoutUserSession } = useApp();
 
@@ -58,25 +63,40 @@ export const Sidebar: React.FC<SidebarProps> = ({
     { id: 'analytics', label: 'Analytics & Trends', icon: BarChart3 },
   ];
 
+  if (!isOpen) return null;
+
   return (
-    <aside className="w-72 bg-[#0b1329] text-slate-300 flex flex-col border-r border-slate-800 select-none flex-shrink-0 z-30">
+    <aside className="w-72 h-full bg-[#0b1329] text-slate-300 flex flex-col border-r border-slate-800 select-none flex-shrink-0 z-30 overflow-hidden">
       {/* Brand Header */}
-      <div className="p-5 border-b border-slate-800/80 bg-[#070d1e]">
-        <div className="flex items-center gap-3">
-          <div className="w-10 h-10 rounded-xl bg-gradient-to-tr from-teal-600 to-teal-400 flex items-center justify-center text-white shadow-lg shadow-teal-500/20 font-bold text-lg">
-            जल
-          </div>
-          <div>
-            <div className="flex items-center gap-1.5">
-              <h1 className="font-bold text-white tracking-tight text-base">JalDrishti</h1>
-              <span className="text-[10px] font-semibold bg-teal-500/20 text-teal-300 px-1.5 py-0.5 rounded border border-teal-500/30">
-                v2.4
-              </span>
+      <div className="p-5 border-b border-slate-800/80 bg-[#070d1e] flex-shrink-0">
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex items-center gap-3 min-w-0">
+            <div className="w-10 h-10 rounded-xl bg-gradient-to-tr from-teal-600 to-teal-400 flex items-center justify-center text-white shadow-lg shadow-teal-500/20 font-bold text-lg flex-shrink-0">
+              जल
             </div>
-            <p className="text-[11px] text-slate-400 font-medium leading-tight">
-              Urban Flood Nowcasting System
-            </p>
+            <div className="min-w-0">
+              <div className="flex items-center gap-1.5">
+                <h1 className="font-bold text-white tracking-tight text-base">JalDrishti</h1>
+                <span className="text-[10px] font-semibold bg-teal-500/20 text-teal-300 px-1.5 py-0.5 rounded border border-teal-500/30">
+                  v2.4
+                </span>
+              </div>
+              <p className="text-[11px] text-slate-400 font-medium leading-tight truncate">
+                Urban Flood Nowcasting System
+              </p>
+            </div>
           </div>
+
+          {/* 3-Line Menu Toggle to Close Sidebar */}
+          <button
+            type="button"
+            onClick={onToggle}
+            className="p-2 rounded-lg bg-slate-800/80 hover:bg-slate-700 text-slate-200 hover:text-white border border-slate-700 transition-colors cursor-pointer flex-shrink-0"
+            title="Close navigation sidebar"
+            aria-label="Close navigation sidebar"
+          >
+            <Menu className="w-4 h-4" />
+          </button>
         </div>
 
         {/* Portal Switch Button */}
@@ -118,7 +138,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
       </div>
 
       {/* Navigation Links */}
-      <nav className="flex-1 overflow-y-auto px-3 py-4 space-y-1">
+      <nav className="flex-1 min-h-0 overflow-y-auto px-3 py-3 space-y-1">
         <div className="px-3 pb-2 text-[10px] font-semibold uppercase tracking-wider text-slate-400">
           Core Modules
         </div>
@@ -169,7 +189,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
           </div>
 
           <div className="text-xs font-bold text-white truncate">{user.name}</div>
-          <div className="text-[11px] text-slate-400 font-mono">{user.phone || '+91 98765 43210'}</div>
+          <div className="text-[11px] text-slate-400 font-mono truncate">{user.phone || user.email || '+91 98765 43210'}</div>
           {user.house_no && (
             <div className="text-[10px] text-slate-300 truncate">
               {user.house_no}{user.ward_no ? ` (${user.ward_no})` : ''}

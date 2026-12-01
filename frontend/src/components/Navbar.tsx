@@ -12,17 +12,22 @@ import {
   LogOut,
   Server,
   Smartphone,
-  MessageSquare
+  MessageSquare,
+  Menu
 } from 'lucide-react';
 
 interface NavbarProps {
   currentTab: string;
   onOpenDrainageModal: () => void;
+  isSidebarOpen: boolean;
+  onToggleSidebar: () => void;
 }
 
 export const Navbar: React.FC<NavbarProps> = ({
   currentTab,
   onOpenDrainageModal,
+  isSidebarOpen,
+  onToggleSidebar,
 }) => {
   const {
     activeCity,
@@ -116,19 +121,31 @@ export const Navbar: React.FC<NavbarProps> = ({
   return (
     <header className="bg-white border-b border-slate-200/80 sticky top-0 z-20 px-6 py-3.5 shadow-xs">
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-        {/* Page Title & Breadcrumb */}
-        <div>
-          <div className="flex items-center gap-2 text-xs text-slate-500 font-medium mb-0.5">
-            <span className="text-teal-700 font-semibold">{activeCity}</span>
-            <span>/</span>
-            <span className="text-slate-700 font-medium capitalize">{currentTab.replace('-', ' ')}</span>
+        {/* Page Title & Breadcrumb with 3-Line Sidebar Open/Close Toggle */}
+        <div className="flex items-start gap-3">
+          <button
+            type="button"
+            onClick={onToggleSidebar}
+            className="mt-0.5 p-2 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 hover:text-slate-900 border border-slate-200/90 transition-colors cursor-pointer flex-shrink-0"
+            title={isSidebarOpen ? 'Close navigation menu' : 'Open navigation menu'}
+            aria-label={isSidebarOpen ? 'Close navigation menu' : 'Open navigation menu'}
+          >
+            <Menu className="w-5 h-5" />
+          </button>
+
+          <div>
+            <div className="flex items-center gap-2 text-xs text-slate-500 font-medium mb-0.5">
+              <span className="text-teal-700 font-semibold">{activeCity}</span>
+              <span>/</span>
+              <span className="text-slate-700 font-medium capitalize">{currentTab.replace('-', ' ')}</span>
+            </div>
+            <h2 className="text-lg font-bold text-slate-900 tracking-tight flex items-center gap-2">
+              {currentInfo.title}
+            </h2>
+            <p className="text-xs text-slate-500 hidden sm:block">
+              {currentInfo.subtitle}
+            </p>
           </div>
-          <h2 className="text-lg font-bold text-slate-900 tracking-tight flex items-center gap-2">
-            {currentInfo.title}
-          </h2>
-          <p className="text-xs text-slate-500 hidden sm:block">
-            {currentInfo.subtitle}
-          </p>
         </div>
 
         {/* Action Controls & Scenario Simulator - Dashboard only */}
