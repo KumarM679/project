@@ -22,5 +22,5 @@ if not exist "%~dp0cloudflared.exe" (
     echo Downloading cloudflared tunnel client...
     powershell -Command "Invoke-WebRequest -Uri 'https://github.com/cloudflare/cloudflared/releases/latest/download/cloudflared-windows-amd64.exe' -OutFile '%~dp0cloudflared.exe'"
 )
-"%~dp0cloudflared.exe" tunnel --url http://127.0.0.1:5000
+"%~dp0cloudflared.exe" tunnel --edge-ip-version 4 --url http://127.0.0.1:5000
 pause

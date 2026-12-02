@@ -13,7 +13,7 @@ import {
 } from '../types';
 import { getMockResponse } from './mockFallback';
 
-export const DEFAULT_LIVE_BACKEND_URL = 'https://retreat-fed-question-prevention.trycloudflare.com';
+export const DEFAULT_LIVE_BACKEND_URL = 'https://event-matching-documentary-elected.trycloudflare.com';
 
 export function getBackendBaseUrl(): string {
   if (typeof window !== 'undefined') {
@@ -23,7 +23,8 @@ export function getBackendBaseUrl(): string {
       if (
         clean === 'https://dual-forgot-permanent-ethics.trycloudflare.com' ||
         clean === 'https://iso-hierarchy-symptoms-sierra.trycloudflare.com' ||
-        clean === 'https://decade-swimming-strengthen-essay.trycloudflare.com'
+        clean === 'https://decade-swimming-strengthen-essay.trycloudflare.com' ||
+        clean === 'https://retreat-fed-question-prevention.trycloudflare.com'
       ) {
         localStorage.removeItem('jaldrishti_backend_url');
       } else {
