@@ -13,14 +13,18 @@ import {
 } from '../types';
 import { getMockResponse } from './mockFallback';
 
-export const DEFAULT_LIVE_BACKEND_URL = 'https://iso-hierarchy-symptoms-sierra.trycloudflare.com';
+export const DEFAULT_LIVE_BACKEND_URL = 'https://retreat-fed-question-prevention.trycloudflare.com';
 
 export function getBackendBaseUrl(): string {
   if (typeof window !== 'undefined') {
     const custom = localStorage.getItem('jaldrishti_backend_url');
     if (custom) {
       const clean = custom.replace(/\/+$/, '');
-      if (clean === 'https://dual-forgot-permanent-ethics.trycloudflare.com') {
+      if (
+        clean === 'https://dual-forgot-permanent-ethics.trycloudflare.com' ||
+        clean === 'https://iso-hierarchy-symptoms-sierra.trycloudflare.com' ||
+        clean === 'https://decade-swimming-strengthen-essay.trycloudflare.com'
+      ) {
         localStorage.removeItem('jaldrishti_backend_url');
       } else {
         return clean;
